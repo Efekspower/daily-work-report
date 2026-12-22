@@ -39,6 +39,8 @@ const sessionKey='dwr.session.'+base;
 const photoUrls=new Map();
 let draftId='new',entryId='',threadId=null,continuing=null,dirty=false,preparing=false,pending=[],captions={},waitingForSignal=false;
 let session=null,demo=false,logs=[],profile={},page='dashboard',editing=null,removedPhotos=new Set(),busy=false,refreshPromise=null;
+let historyView='list',calMonth=localDay().slice(0,7),calDay=localDay(),newDate=null;
+try{if(localStorage.getItem('dwr.view')==='calendar')historyView='calendar';}catch{}
 let historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};
 let reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};
 const reportPresets={daily:()=>[localDay(),localDay()],weekly:()=>[weekStart(),localDay()],monthly:()=>[monthStart(),localDay()]};
@@ -109,7 +111,7 @@ function login(error=''){
 function nav(mobile=false){return '<nav class="'+(mobile?'mobile-nav':'nav')+'" aria-label="'+(mobile?'Mobile navigation':'Main navigation')+'">'+navItems.map(([id,text])=>'<button type="button" class="'+(page===id||page==='entry'&&id==='history'?'active':'')+'" data-action="go:'+id+'">'+ic(id)+'<span>'+esc(text)+'</span></button>').join('')+'</nav>';}
 function header(title,sub,action=''){return '<header class="pagehead"><div><h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p></div>'+action+'</header>'}
 function shell(content){const name=profile.full_name||session?.user?.email||'Demo user';app.innerHTML='<div class="shell"><aside class="sidebar">'+brand()+nav()+'<div class="side-bottom"><div class="side-account"><div class="avatar">'+esc(name.charAt(0).toUpperCase())+'</div><div><strong>'+esc(name)+'</strong><small>'+esc(profile.position||'Work log')+'</small></div></div>'+button('Sign out','logout','ghost','logout')+'</div></aside><main class="main">'+(demo?'<div class="demo-banner">Sample demo — records are temporary and are not uploaded.</div>':'')+content+'</main>'+nav(true)+'</div>';fillPhotos();}
-function empty(title='No job logs',description='Add a job entry to start your record.'){return '<div class="empty">'+ic('log')+'<strong>'+esc(title)+'</strong>'+esc(description)+'</div>'}
+function empty(title='No job logs',description='Add your first job in Job history.'){return '<div class="empty">'+ic('log')+'<strong>'+esc(title)+'</strong>'+esc(description)+'</div>'}
 function stat(c,n,sub){return '<div class="stat"><span class="caption">'+esc(c)+'</span><strong>'+n+'</strong><span class="stat-note">'+esc(sub)+'</span></div>'}
 // A job worked on over several days is a thread of entries that share the first entry's id (thread_id).
 const threadKey=l=>l.thread_id||l.id;
@@ -144,7 +146,7 @@ function dashboard(){
  const now=localDay(),thisMonth=logs.filter(l=>l.job_date.startsWith(now.slice(0,7))),today=logs.filter(l=>l.job_date===now),open=logs.filter(isOpen);
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
  const projects=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
- shell(header('Work dashboard',formatDate(now)+' · '+(profile.full_name?'Hello, '+profile.full_name:'Your daily work overview'),button('New job entry','new','primary','plus'))+
+ shell(header('Work dashboard',formatDate(now)+' · '+(profile.full_name?'Hello, '+profile.full_name:'Your daily work overview'))+
  (readDraft('new')?'<div class="notice draft-note"><span>You have an unfinished job entry.</span>'+button('Continue','new')+'</div>':'')+
  '<div class="stats">'+stat('Today',today.length,'Activities recorded')+stat('This month',thisMonth.length,'Activities recorded')+stat('Open jobs',open.length,'Not yet completed')+'</div><div class="layout"><section class="card"><div class="card-title"><h2>Recent activities</h2>'+button('View all','go:history')+'</div><div class="log-list">'+(recent.length?recent.map(logRow).join(''):empty())+'</div></section><div class="stack"><section class="card"><div class="card-title"><h2>Quick report</h2></div><p class="sub">Prepare a report for your daily records.</p><div class="form-actions" style="justify-content:flex-start">'+button('Today’s report','report:daily','primary','report')+button('This month','report:monthly')+'</div></section><section class="card"><div class="card-title"><h2>Projects</h2></div>'+(projects.length?projects.map(([p,n])=>'<div class="mini-item"><strong>'+esc(p)+'</strong><span class="chip">'+n+'</span></div>').join(''):empty('No projects yet','Project names appear with your entries.'))+'</section></div></div>');
 }
@@ -154,8 +156,47 @@ const field=(label,name,value='',type='text',attrs='')=>'<div class="field"><lab
 const sel=(label,name,options,value='',placeholder=null)=>'<div class="field"><label for="'+name+'">'+esc(label)+'</label><select id="'+name+'" name="'+name+'">'+selectOptions(options,value,placeholder)+'</select></div>';
 const area=(label,name,value='',placeholder='')=>'<div class="field span2"><label for="'+name+'">'+esc(label)+'</label><textarea id="'+name+'" name="'+name+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
 function filtered(f){const q=(f.q||'').trim().toLowerCase();return logs.filter(l=>(!f.start||l.job_date>=f.start)&&(!f.end||l.job_date<=f.end)&&(!f.project||l.project===f.project)&&(!f.status||l.status===f.status)&&(!f.category||l.category===f.category)&&(!q||[l.title,l.project,l.location,l.description,l.findings,l.follow_up,l.category,l.hold_reason,l.job_no].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at));}
-function history(){const f=historyFilters;const rows=filtered(f);
- shell(header('Job history','Search, review and update your saved daily work logs.')+'<section class="card"><form id="history-filter" class="filter"><div class="wide">'+field('Search','q',f.q,'search','placeholder="Job ID, title, findings…"')+'</div>'+sel('Project','project',projectNames(),f.project,'All projects')+field('From','start',f.start,'date')+field('To','end',f.end,'date')+sel('Status','status',statuses,f.status,'All statuses')+sel('Category','category',categories,f.category,'All categories')+'<div class="action-group" style="align-items:end"><button class="btn primary" type="submit">Apply filters</button>'+button('Reset','reset-history')+'</div></form><div class="card-title"><h2>Job logs</h2><span class="muted">'+rows.length+' '+(rows.length===1?'record':'records')+'</span></div><div class="log-list">'+(rows.length?rows.map(logRow).join(''):empty('No matching job logs','Change the filters or add a new activity.'))+'</div></section>');}
+const calMarks={Completed:['completed','m3 8.5 3.2 3L13 5'],'In progress':['in-progress','M3 8h.01M8 8h.01M13 8h.01'],Blocked:['blocked','M5.5 4v8M10.5 4v8'],Pending:['pending','M8 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z'],'On hold':['on-hold','M5.5 4v8M10.5 4v8']};
+const calIcon=name=>'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+calMarks[name][1]+'"/></svg>';
+const addDays=(day,n)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+// Jobs by day, plus the idle days of a blocked job (until work resumes, or until today).
+function calendarItems(rows){
+ const days={},add=(day,item)=>(days[day]=days[day]||[]).push(item);
+ for(const l of rows.slice().sort((a,b)=>a.created_at.localeCompare(b.created_at)))add(l.job_date,{l,name:l.status});
+ for(const l of rows.filter(x=>x.status==='Blocked')){
+  const next=thread(l).find(x=>x.job_date>l.job_date),last=next?addDays(next.job_date,-1):localDay();
+  if(thread(l).filter(x=>x.job_date===l.job_date).at(-1).id!==l.id)continue;
+  for(let day=addDays(l.job_date,1),n=0;day<=last&&n<366;day=addDays(day,1),n++)add(day,{l,name:'On hold'});
+ }
+ return days;
+}
+function calendar(rows){
+ const items=calendarItems(rows),today=localDay(),first=calMonth+'-01',lead=(new Date(first+'T12:00:00Z').getUTCDay()+6)%7,start=addDays(first,-lead);
+ const count=new Date(Date.UTC(+calMonth.slice(0,4),+calMonth.slice(5),0)).getUTCDate(),cells=Math.ceil((lead+count)/7)*7;
+ const title=new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(first+'T12:00:00Z'));
+ let grid=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<div class="cal-dow"><span>'+d[0]+'</span>'+d.slice(1)+'</div>').join('');
+ for(let i=0;i<cells;i++){
+  const day=addDays(start,i),inside=day.startsWith(calMonth),list=inside?items[day]||[]:[],shown=list.length>3?2:3;
+  grid+='<div class="cal-day'+(inside?'':' outside')+(day===today?' today':'')+(inside&&day===calDay?' selected':'')+'"'+(inside?' data-action="day:'+day+'"':'')+'>'+
+  (inside?'<button type="button" class="cal-num" data-action="day:'+day+'" aria-pressed="'+(day===calDay)+'" aria-label="'+formatDate(day)+', '+list.length+(list.length===1?' job':' jobs')+'">'+Number(day.slice(8))+'</button>':'<span class="cal-num">'+Number(day.slice(8))+'</span>')+
+  list.slice(0,shown).map(x=>'<button type="button" class="cal-job '+calMarks[x.name][0]+'" data-action="edit:'+esc(x.l.id)+'" title="'+esc(x.l.title+' ('+x.name+')')+'" aria-label="'+esc(x.l.title+', '+x.name)+'">'+calIcon(x.name)+'<span>'+esc(x.l.title)+'</span></button>').join('')+
+  (list.length>shown?'<button type="button" class="cal-more" data-action="more:'+day+'">+'+(list.length-shown)+' more</button>':'')+
+  '<div class="cal-dots" aria-hidden="true">'+list.slice(0,4).map(x=>'<i class="'+calMarks[x.name][0]+'"></i>').join('')+'</div></div>';
+ }
+ const chosen=calDay.startsWith(calMonth)?items[calDay]||[]:[];
+ return '<div class="cal-head"><h2 aria-live="polite">'+title+'</h2><button type="button" class="btn secondary" data-action="month:today">Today</button><button type="button" class="icon-btn" data-action="month:-1" aria-label="Previous month"><span class="flip">'+ic('arrow')+'</span></button><button type="button" class="icon-btn" data-action="month:1" aria-label="Next month">'+ic('arrow')+'</button></div>'+
+ '<div class="calendar">'+grid+'</div><div class="cal-legend">'+Object.keys(calMarks).map(n=>'<span class="cal-job '+calMarks[n][0]+'">'+calIcon(n)+'<span>'+n+'</span></span>').join('')+'</div>'+
+ '<div class="cal-list" id="cal-list"><div class="card-title"><h2>'+(calDay.startsWith(calMonth)?formatDate(calDay):'Select a day')+'</h2>'+(chosen.length?'<span class="muted">'+chosen.length+(chosen.length===1?' job':' jobs')+'</span>':'')+'</div><div class="log-list">'+
+ (chosen.length?chosen.map(x=>x.name==='On hold'?'<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(x.l.title)+jobNo(x.l)+'</div><div class="log-meta">'+esc(waitText(x.l,' since '+formatDate(x.l.job_date)))+'</div></div><div class="row-actions"><span class="status blocked">On hold</span><button type="button" class="icon-btn" title="Edit job" aria-label="Edit '+esc(x.l.title)+'" data-action="edit:'+esc(x.l.id)+'">'+ic('edit')+'</button></div></article>':logRow(x.l)).join(''):'<p class="muted">'+(calDay.startsWith(calMonth)?'No jobs on this day. New job entry will use this date.':'Tap a day to see its jobs.')+'</p>')+'</div></div>';
+}
+function history(){
+ const f=historyFilters,cal=historyView==='calendar',rows=filtered(cal?{...f,start:'',end:''}:f),active=[f.q,f.project,f.status,f.category].filter(Boolean).length;
+ const toggle='<div class="view-switch" role="group" aria-label="View">'+[['list','List'],['calendar','Calendar']].map(([id,text])=>'<button type="button" data-action="view:'+id+'" aria-pressed="'+(historyView===id)+'">'+text+'</button>').join('')+'</div>';
+ const form='<form id="history-filter" class="filter"><div class="wide">'+field('Search','q',f.q,'search','placeholder="Job ID, title, findings…"')+'</div>'+sel('Project','project',projectNames(),f.project,'All projects')+(cal?'':field('From','start',f.start,'date')+field('To','end',f.end,'date'))+sel('Status','status',statuses,f.status,'All statuses')+sel('Category','category',categories,f.category,'All categories')+'<div class="action-group" style="align-items:end"><button class="btn primary" type="submit">Apply filters</button>'+button('Reset','reset-history')+'</div></form>';
+ shell(header('Job history','Add, find and update your daily work logs.','<div class="head-actions">'+toggle+button('New job entry','new','primary','plus')+'</div>')+'<section class="card">'+
+ (cal?'<details class="cal-filter"'+(active?' open':'')+'><summary>Filters'+(active?' ('+active+' on)':'')+'</summary>'+form+'</details>'+calendar(rows)
+ :form+'<div class="card-title"><h2>Job logs</h2><span class="muted">'+rows.length+' '+(rows.length===1?'record':'records')+'</span></div><div class="log-list">'+(rows.length?rows.map(logRow).join(''):empty('No matching job logs','Change the filters or add a new activity.'))+'</div>')+'</section>');
+}
 function photoBlock(path){return '<div class="photo" data-existing-photo="'+esc(path)+'"><img data-photo-path="'+esc(path)+'" alt="Job attachment"><button type="button" class="icon-btn" data-action="remove-photo:'+esc(path)+'" aria-label="Remove attachment">'+ic('close')+'</button>'+captionInput('data-caption-path="'+esc(path)+'"',captions[path]||'')+'</div>';}
 function showHold(){const status=$('#status').value,pending=status==='Pending',blocked=status==='Blocked',input=$('#hold_reason');$('#hold-field').hidden=!pending&&!blocked;input.required=blocked;$('#hold-field label').textContent=pending?'Pending due to':'Waiting for';input.placeholder=pending?'e.g. Schedule not confirmed':'e.g. Spare part purchase, permit approval';}
 function entry(){
@@ -166,7 +207,7 @@ function entry(){
  threadId=editing?editing.thread_id||null:continuing?threadKey(continuing):null;
  const carried=!editing&&continuing?{title:continuing.title,project:continuing.project,location:continuing.location,category:continuing.category,status:'In progress',progress:continuing.progress}:{};
  captions={...editing?.photo_captions,...draft?.captions};
- const l={job_date:localDay(),status:'Pending',category:'Inspection',progress:0,photo_paths:[],...carried,...editing,...draft?.values};
+ const l={job_date:!editing&&!continuing&&newDate||localDay(),status:'Pending',category:'Inspection',progress:0,photo_paths:[],...carried,...editing,...draft?.values};
  shell(header(editing?'Edit job entry':continuing?'Continue job':'New job entry',!editing&&continuing?(continuing.job_no?'Job '+continuing.job_no+'. ':'')+'Last entry '+formatDate(continuing.job_date)+': '+continuing.status+', '+continuing.progress+'%'+(continuing.hold_reason?' ('+(continuing.status==='Pending'?'due to':'waiting for')+': '+continuing.hold_reason+')':'')+'. Record the work done since then.':(editing?.job_no?'Job '+editing.job_no+'. ':'')+'Record the work performed and any follow-up actions.',button('Back to history','go:history','secondary'))+(draft?'<div class="notice draft-note"><span>Your unsaved draft was restored. Photos need to be added again.</span>'+button('Discard draft','discard-draft')+'</div>':'')+
  '<form id="entry-form"><section class="card form-section"><h2>Job details</h2><div class="form-grid">'+field('Work date','job_date',l.job_date,'date','required')+sel('Job category','category',categories,l.category)+
  '<div class="span2">'+field('Job title','title',l.title,'text','required maxlength="200" placeholder="e.g. Emergency shower inspection"')+'</div>'+
@@ -225,7 +266,13 @@ function guide(){
   row('WBE','Whitebeard Engineering: internal work such as warehouse, forklift, stock count and office work','Whitebeard, Whitebeard Engineering, W.B.E.'),
   row('MLNG','Work for Malaysia LNG','Malaysia LNG, MLNG Bintulu, M.L.N.G.')])+
  '<p>For a new client, choose one short form at the first job and keep it. Put the place or equipment in <strong>Location / equipment</strong>, not in the project name.</p>'+
- (names.length?'<h3>Names in your saved jobs</h3><p>If the same client appears twice with different spelling, edit those jobs so they match.</p><div class="name-list">'+names.map(([n,c])=>'<span class="chip">'+esc(n)+' ('+c+')</span>').join('')+'</div>':'')+'</section>');
+ (names.length?'<h3>Names in your saved jobs</h3><p>If the same client appears twice with different spelling, edit those jobs so they match.</p><div class="name-list">'+names.map(([n,c])=>'<span class="chip">'+esc(n)+' ('+c+')</span>').join('')+'</div>':'')+'</section>'+
+ '<section class="card guide"><h2>4. Adding jobs and the calendar</h2><p>Add every new job in <strong>Job history</strong>. Use <strong>List</strong> to search and <strong>Calendar</strong> to see the whole month.</p>'+
+ table(['To do this','In the calendar'],[
+  row('See a day','Tap the day. Its jobs appear below the calendar.'),
+  row('Add a job','Tap the day, then <strong>New job entry</strong>. The date is filled in.'),
+  row('Open a job','Tap its title, or the pencil in the list below.'),
+  row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>');
 }
 function settings(){shell(header('Settings','Manage your report identity and account.')+'<section class="card"><div class="card-title"><h2>Report identity</h2></div><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section><section class="card" style="margin-top:16px"><h2>Account</h2><p class="sub">'+esc(session?.user?.email||'Local sample demo')+'</p><div class="form-actions" style="justify-content:flex-start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted" style="margin-top:14px">App version '+esc(version)+'</p>':'')+'</section>');}
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
@@ -233,13 +280,13 @@ function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=
 function offline(message){waitingForSignal=true;app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
 function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class="sub" role="status">Loading your records…</p></main>';}
 function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,guide,settings}[page]||dashboard)();}
-const pageState=()=>({page,edit:page==='entry'?editing?.id||null:null,cont:page==='entry'&&!editing?continuing?.id||null:null});
+const pageState=()=>({page,edit:page==='entry'?editing?.id||null:null,cont:page==='entry'&&!editing?continuing?.id||null:null,date:page==='entry'?newDate:null});
 function go(p,replace=false){const same=p===page;page=p;dirty=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
 const mayLeaveForGood=()=>!hasDrafts()||confirm('Sign out? Your unfinished draft on this device will be deleted.');
 const mayLeave=()=>page!=='entry'||!dirty||confirm('Leave this entry? Your text is kept as a draft, but photo changes are not.');
 // Restore the page held in browser history (Back button, reload, or signing in again).
 function resume(state=window.history.state){
- removedPhotos.clear();editing=null;continuing=null;let next=['dashboard','history','entry','report','guide','settings'].includes(state?.page)?state.page:'dashboard';
+ removedPhotos.clear();editing=null;continuing=null;newDate=state?.date||null;let next=['dashboard','history','entry','report','guide','settings'].includes(state?.page)?state.page:'dashboard';
  if(next==='entry'&&state.edit){editing=logs.find(l=>l.id===state.edit)||null;if(!editing)next='history';}
  if(next==='entry'&&state.cont){continuing=logs.find(l=>l.id===state.cont)||null;if(!continuing)next='history';}
  go(next,true);
@@ -294,7 +341,7 @@ async function saveEntry(form){
  for(const p of removedPhotos){try{await deletePhoto(p);}catch{cleanupFailed=true;}}
  editing=null;continuing=null;removedPhotos.clear();clearPending();
  let stale=false;if(!demo){try{await loadData();}catch{stale=true;}}
- go('history',true);tell(cleanupFailed?'Job saved. An old photo could not be removed from storage.':stale?'Job saved. The list could not be refreshed yet.':'Job entry saved.');
+ calDay=record.job_date;calMonth=calDay.slice(0,7);go('history',true);tell(cleanupFailed?'Job saved. An old photo could not be removed from storage.':stale?'Job saved. The list could not be refreshed yet.':'Job entry saved.');
 }
 async function removeJob(id){const l=logs.find(x=>x.id===id);if(!l||!confirm('Delete "'+l.title+'"? This cannot be undone.'))return;
  if(!demo)await rest('job_logs','id=eq.'+id,'DELETE');
@@ -315,7 +362,10 @@ app.addEventListener('click',async e=>{
  if(action==='discard-draft'){if(!confirm('Discard this draft? The text cannot be recovered.'))return;dropDraft(draftId);removedPhotos.clear();if(draftId!==editing?.id)editing=null;render();return;}
  if(action==='remove-new'){const p=pending.find(x=>x.key===arg);if(p){URL.revokeObjectURL(p.url);pending=pending.filter(x=>x!==p);if(p.path)deletePhoto(p.path).catch(()=>{});drawPending();}return;}
  if(action==='continue'){const l=logs.find(x=>x.id===arg);if(l){editing=null;continuing=l;removedPhotos.clear();go('entry');}return;}
- if(action==='new'){editing=null;continuing=null;removedPhotos.clear();go('entry');return;}
+ if(action==='view'){historyView=arg==='calendar'?'calendar':'list';try{localStorage.setItem('dwr.view',historyView)}catch{}render();$('[data-action="view:'+historyView+'"]')?.focus({preventScroll:true});return;}
+ if(action==='day'||action==='more'){calDay=arg;render();$('.cal-num[data-action="day:'+arg+'"]')?.focus({preventScroll:true});if(action==='more')$('#cal-list').scrollIntoView({block:'nearest'});return;}
+ if(action==='month'){const today=localDay();calMonth=arg==='today'?today.slice(0,7):addDays(calMonth+(arg==='1'?'-28':'-01'),arg==='1'?7:-1).slice(0,7);calDay=calMonth===today.slice(0,7)?today:'';render();$('[data-action="month:'+arg+'"]')?.focus({preventScroll:true});return;}
+ if(action==='new'){newDate=page==='history'&&historyView==='calendar'&&calDay?calDay:null;editing=null;continuing=null;removedPhotos.clear();go('entry');return;}
  if(action==='edit'){continuing=null;editing=logs.find(l=>l.id===arg)||null;removedPhotos.clear();if(editing)go('entry');return;}
  if(action==='delete'){busy=true;await removeJob(arg);return;}
  if(action==='remove-photo'){dirty=true;removedPhotos.add(arg);target.closest('.photo').remove();return;}
@@ -333,7 +383,7 @@ app.addEventListener('submit',async e=>{
  try{
  if(form.id==='login-form'){setSession(await authFetch('token?grant_type=password',{email:f.email,password:f.password}));await loadData();resume();}
  if(form.id==='entry-form'){await saveEntry(form);}
- if(form.id==='history-filter'){if(f.start&&f.end&&f.start>f.end)throw Error('Start date must be before end date.');historyFilters=f;render();}
+ if(form.id==='history-filter'){if(f.start&&f.end&&f.start>f.end)throw Error('Start date must be before end date.');historyFilters={...historyFilters,...f};render();}
  if(form.id==='report-filter'){if(f.start>f.end)throw Error('Start date must be before end date.');reportFilters={...f,includePhotos:f.includePhotos==='on'};render();}
  if(form.id==='profile-form'){const p={...f};if(demo)profile={...profile,...p};else {p.user_id=session.user.id;await rest('profiles','on_conflict=user_id','POST',p,{Prefer:'resolution=merge-duplicates,return=representation'});profile={...profile,...p};}render();tell('Report identity saved.');}
  }catch(err){if(form.id!=='login-form'&&!demo&&!session){dirty=false;login(err.message+(form.id==='entry-form'?' Your text is kept as a draft.':''));}else if(form.id==='login-form'){clearSession();logs=[];profile={};login(err.message);}else if(form.id==='entry-form'){const error=$('#form-error');if(error){error.className='error';error.style.marginTop='12px';error.textContent=err.message}}else {tell(err.message||'Something went wrong.');}}finally{setFormBusy(form,false);}
