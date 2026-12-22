@@ -1,4 +1,4 @@
-# Daily Work Report v1.8 — GitHub Pages deployment
+# Daily Work Report v1.9 — GitHub Pages deployment
 
 This web app is configured with the dedicated Daily-Work-Report Supabase project. It does not connect to Inventory QR.
 
@@ -28,11 +28,12 @@ Set the Site URL in the project's Authentication URL configuration to the exact 
 - Every job has a short ID made by the database: start date/number, e.g. 211226/1. Continued entries keep it.
 - The Guide tab explains statuses, numbering and short forms.
 - Job history has List and Calendar views. New jobs are added only there; the calendar fills in the selected date.
+- Home shows one line a day from `quotes.js`: Malay proverbs and ancient quotes take turns.
 - The Back button moves between pages, and saved PDFs are named by date and project.
 
 ## Releasing a change
 
-Raise the `?v=` number on all three files in `index.html`. Browsers keep files for 10 minutes; the new number makes every device load the new version. Settings shows the version in use.
+Raise the `?v=` number on all four files in `index.html`. Browsers keep files for 10 minutes; the new number makes every device load the new version. Settings shows the version in use.
 
 ## Development
 

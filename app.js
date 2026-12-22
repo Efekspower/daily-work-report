@@ -142,12 +142,19 @@ function timeline(l){
 }
 const jobNo=l=>l.job_no?'<span class="job-no">'+esc(l.job_no)+'</span>':'';
 function logRow(l){return '<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(l.title)+jobNo(l)+'</div><div class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category,startedText(l),isWaiting(l)&&l.hold_reason?waitText(l):''].filter(Boolean).join(' • '))+'</div>'+(l.description?'<p class="log-summary">'+esc(l.description.length>160?l.description.slice(0,160)+'…':l.description)+'</p>':'')+'</div><div class="row-actions">'+labelStatus(l.status)+(isOpen(l)?'<button type="button" class="btn secondary compact" data-action="continue:'+esc(l.id)+'" aria-label="Continue '+esc(l.title)+'">Continue</button>':'')+'<button type="button" aria-label="Edit '+esc(l.title)+'" title="Edit job" class="icon-btn" data-action="edit:'+esc(l.id)+'">'+ic('edit')+'</button><button type="button" aria-label="Delete '+esc(l.title)+'" title="Delete job" class="icon-btn" data-action="delete:'+esc(l.id)+'">'+ic('trash')+'</button></div></article>';}
+// Day number since 1970 in Malaysian time: even days show a proverb, odd days an ancient quote.
+function dailyQuote(){
+ const all=window.DWR_QUOTES;if(!all)return '';
+ const day=Math.round(Date.parse(localDay()+'T00:00:00Z')/864e5),pick=list=>list[Math.floor(day/2)%list.length];
+ if(day%2){const [text,who,book]=pick(all.ancient);return '<figure class="quote"><blockquote>'+esc(text)+'</blockquote><figcaption><strong>'+esc(who)+'</strong>, '+esc(book)+'</figcaption></figure>';}
+ const [text,meaning]=pick(all.malay);return '<figure class="quote"><blockquote lang="ms">'+esc(text)+'</blockquote><figcaption>'+esc(meaning)+' <strong>Peribahasa Melayu</strong></figcaption></figure>';
+}
 function dashboard(){
  const now=localDay(),thisMonth=logs.filter(l=>l.job_date.startsWith(now.slice(0,7))),today=logs.filter(l=>l.job_date===now),open=logs.filter(isOpen);
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
  const projects=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
  shell(header('Work dashboard',formatDate(now)+' · '+(profile.full_name?'Hello, '+profile.full_name:'Your daily work overview'))+
- (readDraft('new')?'<div class="notice draft-note"><span>You have an unfinished job entry.</span>'+button('Continue','new')+'</div>':'')+
+ dailyQuote()+(readDraft('new')?'<div class="notice draft-note"><span>You have an unfinished job entry.</span>'+button('Continue','new')+'</div>':'')+
  '<div class="stats">'+stat('Today',today.length,'Activities recorded')+stat('This month',thisMonth.length,'Activities recorded')+stat('Open jobs',open.length,'Not yet completed')+'</div><div class="layout"><section class="card"><div class="card-title"><h2>Recent activities</h2>'+button('View all','go:history')+'</div><div class="log-list">'+(recent.length?recent.map(logRow).join(''):empty())+'</div></section><div class="stack"><section class="card"><div class="card-title"><h2>Quick report</h2></div><p class="sub">Prepare a report for your daily records.</p><div class="form-actions" style="justify-content:flex-start">'+button('Today’s report','report:daily','primary','report')+button('This month','report:monthly')+'</div></section><section class="card"><div class="card-title"><h2>Projects</h2></div>'+(projects.length?projects.map(([p,n])=>'<div class="mini-item"><strong>'+esc(p)+'</strong><span class="chip">'+n+'</span></div>').join(''):empty('No projects yet','Project names appear with your entries.'))+'</section></div></div>');
 }
 const projectNames=()=>[...new Set(logs.map(l=>l.project).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
