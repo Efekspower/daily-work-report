@@ -1,4 +1,4 @@
-# Daily Work Report v1.5 — GitHub Pages deployment
+# Daily Work Report v1.6 — GitHub Pages deployment
 
 This web app is configured with the dedicated Daily-Work-Report Supabase project. It does not connect to Inventory QR.
 
@@ -26,6 +26,7 @@ Set the Site URL in the project's Authentication URL configuration to the exact 
 - Continue adds a new entry for an unfinished job; entries are linked by `thread_id` and reports show the start and completion dates.
 - Blocked jobs record what they are waiting for (`hold_reason`); reports show the waiting period.
 - Every job has a short ID made by the database: start date/number, e.g. 211226/1. Continued entries keep it.
+- The Guide tab explains statuses, numbering and short forms.
 - The Back button moves between pages, and saved PDFs are named by date and project.
 
 ## Releasing a change

@@ -21,10 +21,11 @@ const icons={
  print:'<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 15h12v7H6z"/>',
  logout:'<path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m5-4 5-5-5-5m-8 5h13"/>',
  camera:'<path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="4"/>',
+ guide:'<path d="M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14"/>',
  arrow:'<path d="m10 6 6 6-6 6"/>', close:'<path d="m6 6 12 12M18 6 6 18"/>'
 };
 const ic=n=>'<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[n]||icons.log)+'</svg>';
-const navItems=[['dashboard','Home'],['history','Job history'],['report','Reports'],['settings','Settings']];
+const navItems=[['dashboard','Home'],['history','Job history'],['report','Reports'],['guide','Guide'],['settings','Settings']];
 const statuses=['Pending','In progress','Completed','Blocked'];
 const categories=['Inspection','Maintenance','Project execution','Engineering','Procurement','Inventory','Documentation','Meeting','Safety','Other'];
 const formatDate=v=>{if(!v)return '—';const d=new Date(v+'T12:00:00+08:00');return Number.isNaN(d.valueOf())?'—':new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kuala_Lumpur'}).format(d)};
@@ -196,19 +197,45 @@ function reports(){
  shell(header('Reports','Preview a report and print or save it as an A4 PDF.',actions)+'<section class="card no-print"><div class="card-title"><h2>Report period</h2></div><div class="action-group" style="margin-bottom:14px">'+button('Today','report:daily')+button('This week','report:weekly')+button('This month','report:monthly')+'</div><form id="report-filter" class="filter">'+field('From','start',f.start,'date','required')+field('To','end',f.end,'date','required')+sel('Project','project',projectNames(),f.project,'All projects')+'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="includePhotos" '+(f.includePhotos?'checked':'')+'> Include photos</label><button class="btn secondary" type="submit">Update preview</button></form><p class="muted">Print / Save PDF uses your phone or browser’s print dialog. Choose Save as PDF, or select a connected printer.</p></section>'+
  '<article class="report-paper" id="print-report"><header class="report-head"><div><h2>'+title+'</h2><p>'+esc(profile.company||'Engineering work log')+'</p></div><div><strong>'+esc(period)+'</strong><p>'+esc(f.project||'All projects')+'</p></div></header><div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap"><div><strong>Prepared by:</strong> '+esc(profile.full_name||session?.user?.email||'Demo user')+(profile.position?'<div>'+esc(profile.position)+'</div>':'')+'</div><div><strong>Total activities:</strong> '+rows.length+'<div><strong>Completed:</strong> '+rows.filter(l=>l.status==='Completed').length+'</div></div></div>'+(rows.length?reportRows:'<div class="empty">No activities in the selected report period.</div>')+'<footer class="report-foot">Generated '+esc(formatDate(localDay()))+' · Daily Work Report'+(demo?' · SAMPLE DATA':'')+'</footer></article>');
 }
+function guide(){
+ const row=(...cells)=>'<tr>'+cells.map((c,i)=>i?'<td>'+c+'</td>':'<th scope="row">'+c+'</th>').join('')+'</tr>';
+ const table=(heads,rows)=>'<div class="table-wrap"><table class="guide-table"><thead><tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+ const names=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>a[0].localeCompare(b[0]));
+ shell(header('Guide','How to fill in job entries so every report stays consistent.')+
+ '<section class="card guide"><h2>1. Status</h2><p>Choose the status that was true at the end of that work day.</p>'+
+ table(['Status','Use it when','Progress'],[
+  row(labelStatus('Pending'),'The job is planned but has not started.','Set to 0%'),
+  row(labelStatus('In progress'),'Work has started but is not finished.','Your estimate, e.g. 50%'),
+  row(labelStatus('Blocked'),'Work must stop and wait. Fill in <strong>Waiting for</strong>, e.g. spare part purchase.','Where the work stopped'),
+  row(labelStatus('Completed'),'All the work is finished.','Set to 100%')])+
+ '<h3>When a job takes more than one day</h3><p>Tap <strong>Continue</strong> on the unfinished job each day you work on it. Do not change the earlier entry to Completed. The report then shows the steps in order:</p>'+
+ '<div class="guide-example"><p>Started 21 Dec 2026</p><p>On hold 21 Dec 2026 to 22 Dec 2026: Spare part purchase</p><p>Completed 23 Dec 2026</p></div></section>'+
+ '<section class="card guide"><h2>2. Numbering</h2>'+
+ table(['Number','Example','Meaning'],[
+  row('Job ID','<span class="job-no first">211226/1</span>','Start date (21-12-26), then the number of the job that day. Made by the app. It stays the same when the job is continued.'),
+  row('List number','1, 2, 3','The position in that report only. It changes with the dates you choose, so do not use it as a reference.'),
+  row('Photo number','Photo 2.1','First photo of job number 2 in that report.')])+
+ '<p>When you talk about a job, use its <strong>Job ID</strong>. Search for it in Job history to see every entry of that job.</p></section>'+
+ '<section class="card guide"><h2>3. Short forms</h2><p>In <strong>Project / client</strong>, write who the work is for. Use the same short form all year, because the app treats each spelling as a different project.</p>'+
+ table(['Always write','For','Do not write'],[
+  row('WBE','Whitebeard Engineering: internal work such as warehouse, forklift, stock count and office work','Whitebeard, Whitebeard Engineering, W.B.E.'),
+  row('MLNG','Work for Malaysia LNG','Malaysia LNG, MLNG Bintulu, M.L.N.G.')])+
+ '<p>For a new client, choose one short form at the first job and keep it. Put the place or equipment in <strong>Location / equipment</strong>, not in the project name.</p>'+
+ (names.length?'<h3>Names in your saved jobs</h3><p>If the same client appears twice with different spelling, edit those jobs so they match.</p><div class="name-list">'+names.map(([n,c])=>'<span class="chip">'+esc(n)+' ('+c+')</span>').join('')+'</div>':'')+'</section>');
+}
 function settings(){shell(header('Settings','Manage your report identity and account.')+'<section class="card"><div class="card-title"><h2>Report identity</h2></div><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section><section class="card" style="margin-top:16px"><h2>Account</h2><p class="sub">'+esc(session?.user?.email||'Local sample demo')+'</p><div class="form-actions" style="justify-content:flex-start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted" style="margin-top:14px">App version '+esc(version)+'</p>':'')+'</section>');}
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
  return ['Daily Work Report',f.start===f.end?f.start:f.start+' to '+f.end,project].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-');}
 function offline(message){waitingForSignal=true;app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
 function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class="sub" role="status">Loading your records…</p></main>';}
-function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,settings}[page]||dashboard)();}
+function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,guide,settings}[page]||dashboard)();}
 const pageState=()=>({page,edit:page==='entry'?editing?.id||null:null,cont:page==='entry'&&!editing?continuing?.id||null:null});
 function go(p,replace=false){const same=p===page;page=p;dirty=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
 const mayLeaveForGood=()=>!hasDrafts()||confirm('Sign out? Your unfinished draft on this device will be deleted.');
 const mayLeave=()=>page!=='entry'||!dirty||confirm('Leave this entry? Your text is kept as a draft, but photo changes are not.');
 // Restore the page held in browser history (Back button, reload, or signing in again).
 function resume(state=window.history.state){
- removedPhotos.clear();editing=null;continuing=null;let next=['dashboard','history','entry','report','settings'].includes(state?.page)?state.page:'dashboard';
+ removedPhotos.clear();editing=null;continuing=null;let next=['dashboard','history','entry','report','guide','settings'].includes(state?.page)?state.page:'dashboard';
  if(next==='entry'&&state.edit){editing=logs.find(l=>l.id===state.edit)||null;if(!editing)next='history';}
  if(next==='entry'&&state.cont){continuing=logs.find(l=>l.id===state.cont)||null;if(!continuing)next='history';}
  go(next,true);
