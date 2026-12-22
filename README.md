@@ -1,4 +1,4 @@
-# Daily Work Report v1.1 — GitHub Pages deployment
+# Daily Work Report v1.2 — GitHub Pages deployment
 
 This web app is configured with the dedicated Daily-Work-Report Supabase project. It does not connect to Inventory QR.
 
@@ -24,6 +24,10 @@ Set the Site URL in the project's Authentication URL configuration to the exact 
 - Large photos are resized before upload, previewed, and can be added in several steps.
 - Report photos are shown whole, in rows of up to three, numbered, with an optional description (`photo_captions` column).
 - The Back button moves between pages, and saved PDFs are named by date and project.
+
+## Releasing a change
+
+Raise the `?v=` number on all three files in `index.html`. Browsers keep files for 10 minutes; the new number makes every device load the new version. Settings shows the version in use.
 
 ## Development
 

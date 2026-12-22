@@ -169,7 +169,7 @@ function reports(){
  shell(header('Reports','Preview a report and print or save it as an A4 PDF.',actions)+'<section class="card no-print"><div class="card-title"><h2>Report period</h2></div><div class="action-group" style="margin-bottom:14px">'+button('Today','report:daily')+button('This week','report:weekly')+button('This month','report:monthly')+'</div><form id="report-filter" class="filter">'+field('From','start',f.start,'date','required')+field('To','end',f.end,'date','required')+sel('Project','project',projectNames(),f.project,'All projects')+'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="includePhotos" '+(f.includePhotos?'checked':'')+'> Include photos</label><button class="btn secondary" type="submit">Update preview</button></form><p class="muted">Print / Save PDF uses your phone or browser’s print dialog. Choose Save as PDF, or select a connected printer.</p></section>'+
  '<article class="report-paper" id="print-report"><header class="report-head"><div><h2>'+title+'</h2><p>'+esc(profile.company||'Engineering work log')+'</p></div><div><strong>'+esc(period)+'</strong><p>'+esc(f.project||'All projects')+'</p></div></header><div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap"><div><strong>Prepared by:</strong> '+esc(profile.full_name||session?.user?.email||'Demo user')+(profile.position?'<div>'+esc(profile.position)+'</div>':'')+'</div><div><strong>Total activities:</strong> '+rows.length+'<div><strong>Completed:</strong> '+rows.filter(l=>l.status==='Completed').length+'</div></div></div>'+(rows.length?reportRows:'<div class="empty">No activities in the selected report period.</div>')+'<footer class="report-foot">Generated '+esc(formatDate(localDay()))+' · Daily Work Report'+(demo?' · SAMPLE DATA':'')+'</footer></article>');
 }
-function settings(){shell(header('Settings','Manage your report identity and account.')+'<section class="card"><div class="card-title"><h2>Report identity</h2></div><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section><section class="card" style="margin-top:16px"><h2>Account</h2><p class="sub">'+esc(session?.user?.email||'Local sample demo')+'</p><div class="form-actions" style="justify-content:flex-start">'+button('Sign out','logout','secondary','logout')+'</div></section>');}
+function settings(){shell(header('Settings','Manage your report identity and account.')+'<section class="card"><div class="card-title"><h2>Report identity</h2></div><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section><section class="card" style="margin-top:16px"><h2>Account</h2><p class="sub">'+esc(session?.user?.email||'Local sample demo')+'</p><div class="form-actions" style="justify-content:flex-start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted" style="margin-top:14px">App version '+esc(version)+'</p>':'')+'</section>');}
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
  return ['Daily Work Report',f.start===f.end?f.start:f.start+' to '+f.end,project].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-');}
 function offline(message){waitingForSignal=true;app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
@@ -278,12 +278,29 @@ app.addEventListener('submit',async e=>{
  if(form.id==='profile-form'){const p={...f};if(demo)profile={...profile,...p};else {p.user_id=session.user.id;await rest('profiles','on_conflict=user_id','POST',p,{Prefer:'resolution=merge-duplicates,return=representation'});profile={...profile,...p};}render();tell('Report identity saved.');}
  }catch(err){if(form.id!=='login-form'&&!demo&&!session){dirty=false;login(err.message+(form.id==='entry-form'?' Your text is kept as a draft.':''));}else if(form.id==='login-form'){clearSession();logs=[];profile={};login(err.message);}else if(form.id==='entry-form'){const error=$('#form-error');if(error){error.className='error';error.style.marginTop='12px';error.textContent=err.message}}else {tell(err.message||'Something went wrong.');}}finally{setFormBusy(form,false);}
 });
+// index.html names the current version in "app.js?v=…"; this file knows its own from the address it was loaded with.
+const version=new URL(import.meta.url).searchParams.get('v')||'';
+async function newerVersion(){try{const res=await fetch('./index.html',{cache:'no-store',signal:AbortSignal.timeout(4000)});if(!res.ok)return '';const latest=(await res.text()).match(/app\.js\?v=([\w.]+)/)?.[1]||'';return latest!==version?latest:'';}catch{return '';}}
+// On opening, move to the newest version at once (only one try per version, so it can never loop).
+async function updateOnOpen(){
+ const latest=await newerVersion();if(!latest)return false;
+ try{if(sessionStorage.getItem('dwr.updated')===latest)return false;sessionStorage.setItem('dwr.updated',latest);}catch{return false;}
+ location.reload();return true;
+}
+// While in use, only offer it, so nobody loses what they are doing.
+async function offerUpdate(){
+ if($('#update')||!await newerVersion()||$('#update'))return;
+ const bar=document.createElement('div');bar.id='update';bar.setAttribute('role','status');bar.innerHTML='<span>A new version is ready.</span><button type="button" class="btn primary">Update now</button>';
+ $('button',bar).addEventListener('click',()=>{if(busy||!mayLeave())return;dirty=false;location.reload();});document.body.append(bar);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')offerUpdate();});
 async function start(){
  waitingForSignal=false;loading();
  try{if(session.expires_at<Date.now()/1000+45)await refresh();await loadData();resume();}
  catch(err){if(session)offline(err.message);else login(err.message);}
 }
 async function init(){
+ if(await updateOnOpen())return;
  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
  if(configured){try{session=JSON.parse(localStorage.getItem(sessionKey)||'null')}catch{clearSession()}}
  if(session)await start();else login();
