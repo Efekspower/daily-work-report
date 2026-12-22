@@ -24,6 +24,7 @@ create table public.job_logs (
   photo_captions jsonb not null default '{}'::jsonb, -- photo path -> description
   hold_reason text not null default '', -- what a Blocked job is waiting for
   thread_id uuid, -- id of the first entry when this one continues an earlier job
+  job_no text not null default '', -- short job ID, start date/number, e.g. 211226/1
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -43,6 +44,24 @@ create policy "Own jobs delete" on public.job_logs for delete to authenticated u
 create function public.dwr_touch_updated_at() returns trigger language plpgsql set search_path = '' as $$ begin new.updated_at = now(); return new; end; $$;
 create trigger dwr_jobs_touch before update on public.job_logs for each row execute procedure public.dwr_touch_updated_at();
 create trigger dwr_profile_touch before update on public.profiles for each row execute procedure public.dwr_touch_updated_at();
+create function public.dwr_assign_job_no() returns trigger language plpgsql set search_path = '' as $$
+declare found_no text; prefix text;
+begin
+  -- A continued job keeps the number of the job it belongs to.
+  if new.thread_id is not null then
+    select j.job_no into found_no from public.job_logs j
+    where j.user_id=new.user_id and coalesce(j.thread_id,j.id)=new.thread_id and j.job_no<>'' order by j.created_at limit 1;
+  end if;
+  if found_no is null then
+    prefix := to_char(new.job_date,'DDMMYY');
+    perform pg_advisory_xact_lock(hashtextextended(new.user_id::text||prefix,0));
+    select prefix||'/'||(coalesce(max(split_part(j.job_no,'/',2)::int),0)+1) into found_no
+    from public.job_logs j where j.user_id=new.user_id and split_part(j.job_no,'/',1)=prefix;
+  end if;
+  new.job_no := found_no;
+  return new;
+end; $$;
+create trigger dwr_jobs_number before insert on public.job_logs for each row execute procedure public.dwr_assign_job_no();
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values ('job-photos','job-photos',false,5242880,array['image/jpeg','image/png','image/webp']) on conflict (id) do nothing;
 create policy "DWR own photo read" on storage.objects for select to authenticated using (bucket_id='job-photos' and (storage.foldername(name))[1]=(select auth.uid())::text);
