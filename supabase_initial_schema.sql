@@ -22,7 +22,7 @@ create table public.job_logs (
   progress integer not null default 0 check (progress between 0 and 100),
   photo_paths text[] not null default '{}',
   photo_captions jsonb not null default '{}'::jsonb, -- photo path -> description
-  hold_reason text not null default '', -- what a Blocked job is waiting for
+  hold_reason text not null default '', -- why a Pending or Blocked job is waiting
   thread_id uuid, -- id of the first entry when this one continues an earlier job
   job_no text not null default '', -- short job ID, start date/number, e.g. 211226/1
   created_at timestamptz not null default now(),

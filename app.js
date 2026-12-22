@@ -115,27 +115,31 @@ function stat(c,n,sub){return '<div class="stat"><span class="caption">'+esc(c)+
 const threadKey=l=>l.thread_id||l.id;
 const thread=l=>logs.filter(x=>threadKey(x)===threadKey(l)).sort((a,b)=>a.job_date.localeCompare(b.job_date)||a.created_at.localeCompare(b.created_at));
 const isOpen=l=>l.status!=='Completed'&&thread(l).at(-1)?.id===l.id;
-const holdText=(l,when='')=>'On hold'+when+(l.hold_reason?': '+l.hold_reason:'');
+const isWaiting=l=>l.status==='Blocked'||l.status==='Pending';
+const waitText=(l,when='')=>(l.status==='Pending'?'Pending':'On hold')+when+(l.hold_reason?': '+l.hold_reason:'');
 const dayBefore=day=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);};
-const startedText=l=>{const first=thread(l)[0];return first&&first.id!==l.id?'Started '+formatDate(first.job_date):'';};
-// The story of a job up to entry l, one step per line: started, on hold, continued, completed.
+// Work starts at the first entry that is not Pending.
+const startedText=l=>{const all=thread(l),first=all.findIndex(x=>x.status!=='Pending');return first>=0&&first<all.findIndex(x=>x.id===l.id)?'Started '+formatDate(all[first].job_date):'';};
+// The story of a job up to entry l, one step per line: pending, started, on hold, continued, completed.
 function timeline(l){
- const all=thread(l),at=all.findIndex(x=>x.id===l.id);if(at<0||at===0&&l.status!=='Blocked')return [];
- const steps=[{type:'start',day:all[0].job_date}];let hold=null;
- all.slice(0,at+1).forEach((x,i)=>{
-  if(hold&&x.status==='Blocked'&&(x.hold_reason||'')===(hold.entry.hold_reason||''))return;
-  // A hold lasts until the day before work resumes.
-  if(hold){const before=dayBefore(x.job_date);hold.end=before>hold.day?before:hold.day;hold=null;}
-  if(i&&x.status==='Completed')steps.push({type:'done',day:x.job_date});
-  else if(i){const last=steps.at(-1);if(last.type==='work'){if(!last.days.includes(x.job_date))last.days.push(x.job_date);}else if(last.day!==x.job_date||last.type==='hold')steps.push({type:'work',day:x.job_date,days:[x.job_date]});}
-  if(x.status==='Blocked')steps.push(hold={type:'hold',day:x.job_date,entry:x,end:null});
- });
+ const all=thread(l),at=all.findIndex(x=>x.id===l.id);if(at<0||at===0&&!isWaiting(l))return [];
+ const steps=[];let wait=null,started=false;
+ for(const x of all.slice(0,at+1)){
+  if(wait&&x.status===wait.entry.status&&(x.hold_reason||'')===(wait.entry.hold_reason||''))continue;
+  // Waiting lasts until the day before the next step.
+  if(wait){const before=dayBefore(x.job_date);wait.end=before>wait.day?before:wait.day;wait=null;}
+  const last=steps.at(-1),begins=!started&&x.status!=='Pending';
+  if(begins){steps.push({type:'start',day:x.job_date});started=true;}
+  if(x.status==='Completed')steps.push({type:'done',day:x.job_date});
+  else if(!begins&&x.status!=='Pending'){if(last.type==='work'){if(!last.days.includes(x.job_date))last.days.push(x.job_date);}else if(last.day!==x.job_date||last.type==='wait')steps.push({type:'work',day:x.job_date,days:[x.job_date]});}
+  if(isWaiting(x))steps.push(wait={type:'wait',day:x.job_date,entry:x,end:null});
+ }
  return steps.map(p=>p.type==='start'?'Started '+formatDate(p.day):p.type==='done'?'Completed '+formatDate(p.day)
   :p.type==='work'?'Continued '+(p.days.length>4?formatDate(p.days[0])+' to '+formatDate(p.days.at(-1))+' ('+p.days.length+' days)':p.days.map(formatDate).join(', '))
-  :holdText(p.entry,!p.end?' from '+formatDate(p.day):' '+formatDate(p.day)+(p.end===p.day?'':' to '+formatDate(p.end))));
+  :waitText(p.entry,!p.end?' from '+formatDate(p.day):' '+formatDate(p.day)+(p.end===p.day?'':' to '+formatDate(p.end))));
 }
 const jobNo=l=>l.job_no?'<span class="job-no">'+esc(l.job_no)+'</span>':'';
-function logRow(l){return '<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(l.title)+jobNo(l)+'</div><div class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category,startedText(l),l.status==='Blocked'?holdText(l):''].filter(Boolean).join(' • '))+'</div>'+(l.description?'<p class="log-summary">'+esc(l.description.length>160?l.description.slice(0,160)+'…':l.description)+'</p>':'')+'</div><div class="row-actions">'+labelStatus(l.status)+(isOpen(l)?'<button type="button" class="btn secondary compact" data-action="continue:'+esc(l.id)+'" aria-label="Continue '+esc(l.title)+'">Continue</button>':'')+'<button type="button" aria-label="Edit '+esc(l.title)+'" title="Edit job" class="icon-btn" data-action="edit:'+esc(l.id)+'">'+ic('edit')+'</button><button type="button" aria-label="Delete '+esc(l.title)+'" title="Delete job" class="icon-btn" data-action="delete:'+esc(l.id)+'">'+ic('trash')+'</button></div></article>';}
+function logRow(l){return '<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(l.title)+jobNo(l)+'</div><div class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category,startedText(l),isWaiting(l)&&l.hold_reason?waitText(l):''].filter(Boolean).join(' • '))+'</div>'+(l.description?'<p class="log-summary">'+esc(l.description.length>160?l.description.slice(0,160)+'…':l.description)+'</p>':'')+'</div><div class="row-actions">'+labelStatus(l.status)+(isOpen(l)?'<button type="button" class="btn secondary compact" data-action="continue:'+esc(l.id)+'" aria-label="Continue '+esc(l.title)+'">Continue</button>':'')+'<button type="button" aria-label="Edit '+esc(l.title)+'" title="Edit job" class="icon-btn" data-action="edit:'+esc(l.id)+'">'+ic('edit')+'</button><button type="button" aria-label="Delete '+esc(l.title)+'" title="Delete job" class="icon-btn" data-action="delete:'+esc(l.id)+'">'+ic('trash')+'</button></div></article>';}
 function dashboard(){
  const now=localDay(),thisMonth=logs.filter(l=>l.job_date.startsWith(now.slice(0,7))),today=logs.filter(l=>l.job_date===now),open=logs.filter(isOpen);
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
@@ -153,7 +157,7 @@ function filtered(f){const q=(f.q||'').trim().toLowerCase();return logs.filter(l
 function history(){const f=historyFilters;const rows=filtered(f);
  shell(header('Job history','Search, review and update your saved daily work logs.')+'<section class="card"><form id="history-filter" class="filter"><div class="wide">'+field('Search','q',f.q,'search','placeholder="Job ID, title, findings…"')+'</div>'+sel('Project','project',projectNames(),f.project,'All projects')+field('From','start',f.start,'date')+field('To','end',f.end,'date')+sel('Status','status',statuses,f.status,'All statuses')+sel('Category','category',categories,f.category,'All categories')+'<div class="action-group" style="align-items:end"><button class="btn primary" type="submit">Apply filters</button>'+button('Reset','reset-history')+'</div></form><div class="card-title"><h2>Job logs</h2><span class="muted">'+rows.length+' '+(rows.length===1?'record':'records')+'</span></div><div class="log-list">'+(rows.length?rows.map(logRow).join(''):empty('No matching job logs','Change the filters or add a new activity.'))+'</div></section>');}
 function photoBlock(path){return '<div class="photo" data-existing-photo="'+esc(path)+'"><img data-photo-path="'+esc(path)+'" alt="Job attachment"><button type="button" class="icon-btn" data-action="remove-photo:'+esc(path)+'" aria-label="Remove attachment">'+ic('close')+'</button>'+captionInput('data-caption-path="'+esc(path)+'"',captions[path]||'')+'</div>';}
-function showHold(){const on=$('#status').value==='Blocked';$('#hold-field').hidden=!on;$('#hold_reason').required=on;}
+function showHold(){const status=$('#status').value,pending=status==='Pending',blocked=status==='Blocked',input=$('#hold_reason');$('#hold-field').hidden=!pending&&!blocked;input.required=blocked;$('#hold-field label').textContent=pending?'Pending due to':'Waiting for';input.placeholder=pending?'e.g. Schedule not confirmed':'e.g. Spare part purchase, permit approval';}
 function entry(){
  clearPending();preparing=false;dirty=false;draftId=editing?.id||(continuing?'continue-'+threadKey(continuing):'new');
  const draft=readDraft(draftId);entryId=editing?.id||draft?.id||uid();
@@ -163,7 +167,7 @@ function entry(){
  const carried=!editing&&continuing?{title:continuing.title,project:continuing.project,location:continuing.location,category:continuing.category,status:'In progress',progress:continuing.progress}:{};
  captions={...editing?.photo_captions,...draft?.captions};
  const l={job_date:localDay(),status:'Pending',category:'Inspection',progress:0,photo_paths:[],...carried,...editing,...draft?.values};
- shell(header(editing?'Edit job entry':continuing?'Continue job':'New job entry',!editing&&continuing?(continuing.job_no?'Job '+continuing.job_no+'. ':'')+'Last entry '+formatDate(continuing.job_date)+': '+continuing.status+', '+continuing.progress+'%'+(continuing.hold_reason?' (waiting for: '+continuing.hold_reason+')':'')+'. Record the work done since then.':(editing?.job_no?'Job '+editing.job_no+'. ':'')+'Record the work performed and any follow-up actions.',button('Back to history','go:history','secondary'))+(draft?'<div class="notice draft-note"><span>Your unsaved draft was restored. Photos need to be added again.</span>'+button('Discard draft','discard-draft')+'</div>':'')+
+ shell(header(editing?'Edit job entry':continuing?'Continue job':'New job entry',!editing&&continuing?(continuing.job_no?'Job '+continuing.job_no+'. ':'')+'Last entry '+formatDate(continuing.job_date)+': '+continuing.status+', '+continuing.progress+'%'+(continuing.hold_reason?' ('+(continuing.status==='Pending'?'due to':'waiting for')+': '+continuing.hold_reason+')':'')+'. Record the work done since then.':(editing?.job_no?'Job '+editing.job_no+'. ':'')+'Record the work performed and any follow-up actions.',button('Back to history','go:history','secondary'))+(draft?'<div class="notice draft-note"><span>Your unsaved draft was restored. Photos need to be added again.</span>'+button('Discard draft','discard-draft')+'</div>':'')+
  '<form id="entry-form"><section class="card form-section"><h2>Job details</h2><div class="form-grid">'+field('Work date','job_date',l.job_date,'date','required')+sel('Job category','category',categories,l.category)+
  '<div class="span2">'+field('Job title','title',l.title,'text','required maxlength="200" placeholder="e.g. Emergency shower inspection"')+'</div>'+
  field('Project / client','project',l.project,'text','list="project-list" maxlength="120" placeholder="e.g. WBE, MLNG"')+'<datalist id="project-list">'+projectNames().map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'+field('Location / equipment','location',l.location,'text','maxlength="160" placeholder="Site or equipment reference"')+'</div></section>'+
@@ -204,12 +208,12 @@ function guide(){
  shell(header('Guide','How to fill in job entries so every report stays consistent.')+
  '<section class="card guide"><h2>1. Status</h2><p>Choose the status that was true at the end of that work day.</p>'+
  table(['Status','Use it when','Progress'],[
-  row(labelStatus('Pending'),'The job is planned but has not started.','Set to 0%'),
+  row(labelStatus('Pending'),'The job has not started. Fill in <strong>Pending due to</strong>, e.g. schedule not confirmed.','Set to 0%'),
   row(labelStatus('In progress'),'Work has started but is not finished.','Your estimate, e.g. 50%'),
-  row(labelStatus('Blocked'),'Work must stop and wait. Fill in <strong>Waiting for</strong>, e.g. spare part purchase.','Where the work stopped'),
+  row(labelStatus('Blocked'),'Work has started but must stop and wait. Fill in <strong>Waiting for</strong>, e.g. spare part purchase.','Where the work stopped'),
   row(labelStatus('Completed'),'All the work is finished.','Set to 100%')])+
- '<h3>When a job takes more than one day</h3><p>Tap <strong>Continue</strong> on the unfinished job each day you work on it. Do not change the earlier entry to Completed. The report then shows the steps in order:</p>'+
- '<div class="guide-example"><p>Started 21 Dec 2026</p><p>On hold 21 Dec 2026 to 22 Dec 2026: Spare part purchase</p><p>Completed 23 Dec 2026</p></div></section>'+
+ '<h3>Pending or Blocked?</h3><p>If no work has been done yet, choose <strong>Pending</strong>. If you have started and cannot go on, choose <strong>Blocked</strong>.</p><h3>When a job takes more than one day</h3><p>Tap <strong>Continue</strong> on the unfinished job each day you work on it. Do not change the earlier entry to Completed. The report then shows the steps in order:</p>'+
+ '<div class="guide-example"><p>Pending 18 Dec 2026 to 20 Dec 2026: Schedule not confirmed</p><p>Started 21 Dec 2026</p><p>On hold 21 Dec 2026 to 22 Dec 2026: Spare part purchase</p><p>Completed 23 Dec 2026</p></div></section>'+
  '<section class="card guide"><h2>2. Numbering</h2>'+
  table(['Number','Example','Meaning'],[
   row('Job ID','<span class="job-no first">211226/1</span>','Start date (21-12-26), then the number of the job that day. Made by the app. It stays the same when the job is continued.'),
@@ -262,7 +266,7 @@ const savedCaptions=existing=>Object.fromEntries([...existing.map(p=>[p,captions
 async function saveEntry(form){
  if(preparing)throw Error('Photos are still being prepared. Try again in a moment.');
  const f=Object.fromEntries(new FormData(form)),existing=keptPhotos(),id=entryId;
- const record={id,thread_id:threadId,job_date:f.job_date,title:f.title.trim(),project:f.project.trim(),location:f.location.trim(),category:f.category,description:f.description.trim(),findings:f.findings.trim(),follow_up:f.follow_up.trim(),status:f.status,hold_reason:f.status==='Blocked'?f.hold_reason.trim():'',progress:f.status==='Completed'?100:Number(f.progress)};
+ const record={id,thread_id:threadId,job_date:f.job_date,title:f.title.trim(),project:f.project.trim(),location:f.location.trim(),category:f.category,description:f.description.trim(),findings:f.findings.trim(),follow_up:f.follow_up.trim(),status:f.status,hold_reason:isWaiting(f)?f.hold_reason.trim():'',progress:f.status==='Completed'?100:Number(f.progress)};
  if(!record.title)throw Error('Enter a job title.');
  saveDraft(form);
  let saved;
