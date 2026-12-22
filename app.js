@@ -114,25 +114,26 @@ function stat(c,n,sub){return '<div class="stat"><span class="caption">'+esc(c)+
 const threadKey=l=>l.thread_id||l.id;
 const thread=l=>logs.filter(x=>threadKey(x)===threadKey(l)).sort((a,b)=>a.job_date.localeCompare(b.job_date)||a.created_at.localeCompare(b.created_at));
 const isOpen=l=>l.status!=='Completed'&&thread(l).at(-1)?.id===l.id;
-function threadDates(l){
- const all=thread(l),at=all.findIndex(x=>x.id===l.id);if(at<1)return '';
- const start=all[0].job_date,done=l.status==='Completed';
- // Days worked after the first one, up to this entry; the last day is named as the completion.
- const days=[...new Set(all.slice(1,at+1).map(x=>x.job_date))].filter(d=>d!==start&&!(done&&d===l.job_date));
- const middle=days.length>4?'continued on '+days.length+' days':days.length?'continued '+days.map(formatDate).join(', '):'';
- return 'Started '+formatDate(start)+(middle?', '+middle:'')+(done?(middle||l.job_date===start?', completed ':', continued and completed ')+formatDate(l.job_date):'');
-}
 const holdText=(l,when='')=>'On hold'+when+(l.hold_reason?': '+l.hold_reason:'');
-// Waiting periods of a job: from a Blocked entry until the next entry that is not blocked for the same reason.
-function holds(l){
- const all=thread(l),at=all.findIndex(x=>x.id===l.id),periods=[];
- for(let i=0;i<=at;i++){const x=all[i],last=periods.at(-1);
-  if(last&&!last.end&&!(x.status==='Blocked'&&(x.hold_reason||'')===(last.from.hold_reason||''))){last.end=x;}
-  if(x.status==='Blocked'&&(!last||last.end))periods.push({from:x,end:null});
- }
- return periods.filter(p=>!p.end||p.end.id===l.id||l.status==='Completed').map(p=>p.end?holdText(p.from,' '+formatDate(p.from.job_date)+' to '+formatDate(p.end.job_date)):holdText(p.from,p.from.id===l.id?'':' since '+formatDate(p.from.job_date)));
+const dayBefore=day=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);};
+const startedText=l=>{const first=thread(l)[0];return first&&first.id!==l.id?'Started '+formatDate(first.job_date):'';};
+// The story of a job up to entry l, one step per line: started, on hold, continued, completed.
+function timeline(l){
+ const all=thread(l),at=all.findIndex(x=>x.id===l.id);if(at<0||at===0&&l.status!=='Blocked')return [];
+ const steps=[{type:'start',day:all[0].job_date}];let hold=null;
+ all.slice(0,at+1).forEach((x,i)=>{
+  if(hold&&x.status==='Blocked'&&(x.hold_reason||'')===(hold.entry.hold_reason||''))return;
+  // A hold lasts until the day before work resumes.
+  if(hold){const before=dayBefore(x.job_date);hold.end=before>hold.day?before:hold.day;hold=null;}
+  if(i&&x.status==='Completed')steps.push({type:'done',day:x.job_date});
+  else if(i){const last=steps.at(-1);if(last.type==='work'){if(!last.days.includes(x.job_date))last.days.push(x.job_date);}else if(last.day!==x.job_date||last.type==='hold')steps.push({type:'work',day:x.job_date,days:[x.job_date]});}
+  if(x.status==='Blocked')steps.push(hold={type:'hold',day:x.job_date,entry:x,end:null});
+ });
+ return steps.map(p=>p.type==='start'?'Started '+formatDate(p.day):p.type==='done'?'Completed '+formatDate(p.day)
+  :p.type==='work'?'Continued '+(p.days.length>4?formatDate(p.days[0])+' to '+formatDate(p.days.at(-1))+' ('+p.days.length+' days)':p.days.map(formatDate).join(', '))
+  :holdText(p.entry,!p.end?' from '+formatDate(p.day):' '+formatDate(p.day)+(p.end===p.day?'':' to '+formatDate(p.end))));
 }
-function logRow(l){return '<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(l.title)+'</div><div class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category,threadDates(l),l.status==='Blocked'?holdText(l):''].filter(Boolean).join(' • '))+'</div>'+(l.description?'<p class="log-summary">'+esc(l.description.length>160?l.description.slice(0,160)+'…':l.description)+'</p>':'')+'</div><div class="row-actions">'+labelStatus(l.status)+(isOpen(l)?'<button type="button" class="btn secondary compact" data-action="continue:'+esc(l.id)+'" aria-label="Continue '+esc(l.title)+'">Continue</button>':'')+'<button type="button" aria-label="Edit '+esc(l.title)+'" title="Edit job" class="icon-btn" data-action="edit:'+esc(l.id)+'">'+ic('edit')+'</button><button type="button" aria-label="Delete '+esc(l.title)+'" title="Delete job" class="icon-btn" data-action="delete:'+esc(l.id)+'">'+ic('trash')+'</button></div></article>';}
+function logRow(l){return '<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(l.title)+'</div><div class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category,startedText(l),l.status==='Blocked'?holdText(l):''].filter(Boolean).join(' • '))+'</div>'+(l.description?'<p class="log-summary">'+esc(l.description.length>160?l.description.slice(0,160)+'…':l.description)+'</p>':'')+'</div><div class="row-actions">'+labelStatus(l.status)+(isOpen(l)?'<button type="button" class="btn secondary compact" data-action="continue:'+esc(l.id)+'" aria-label="Continue '+esc(l.title)+'">Continue</button>':'')+'<button type="button" aria-label="Edit '+esc(l.title)+'" title="Edit job" class="icon-btn" data-action="edit:'+esc(l.id)+'">'+ic('edit')+'</button><button type="button" aria-label="Delete '+esc(l.title)+'" title="Delete job" class="icon-btn" data-action="delete:'+esc(l.id)+'">'+ic('trash')+'</button></div></article>';}
 function dashboard(){
  const now=localDay(),thisMonth=logs.filter(l=>l.job_date.startsWith(now.slice(0,7))),today=logs.filter(l=>l.job_date===now),open=logs.filter(isOpen);
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
@@ -190,7 +191,7 @@ function reports(){
  const f=reportFilters, rows=filtered(f).slice().reverse(),title='Daily Work Report';
  const period=f.start===f.end&&f.start?formatDate(f.start):(f.start?formatDate(f.start):'All dates')+' – '+(f.end?formatDate(f.end):'Present');
  const actions=button('Print / Save PDF','print','primary','print');
- const reportRows=rows.map((l,i)=>'<section class="report-section"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h3>'+(i+1)+'. '+esc(l.title)+'</h3>'+labelStatus(l.status)+'</div><p class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category].filter(Boolean).join(' | '))+'</p>'+[threadDates(l),...holds(l)].filter(Boolean).map(x=>'<p class="report-dates">'+esc(x)+'</p>').join('')+'<dl><dt>Work performed</dt><dd>'+esc(l.description||'—')+'</dd><dt>Findings</dt><dd>'+esc(l.findings||'—')+'</dd><dt>Follow-up</dt><dd>'+esc(l.follow_up||'—')+'</dd><dt>Progress</dt><dd>'+esc(l.progress)+'%</dd></dl>'+(f.includePhotos?reportPhotos(l,i+1):'')+'</section>').join('');
+ const reportRows=rows.map((l,i)=>'<section class="report-section"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h3>'+(i+1)+'. '+esc(l.title)+'</h3>'+labelStatus(l.status)+'</div><p class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category].filter(Boolean).join(' | '))+'</p>'+timeline(l).map(x=>'<p class="report-dates">'+esc(x)+'</p>').join('')+'<dl><dt>Work performed</dt><dd>'+esc(l.description||'—')+'</dd><dt>Findings</dt><dd>'+esc(l.findings||'—')+'</dd><dt>Follow-up</dt><dd>'+esc(l.follow_up||'—')+'</dd><dt>Progress</dt><dd>'+esc(l.progress)+'%</dd></dl>'+(f.includePhotos?reportPhotos(l,i+1):'')+'</section>').join('');
  shell(header('Reports','Preview a report and print or save it as an A4 PDF.',actions)+'<section class="card no-print"><div class="card-title"><h2>Report period</h2></div><div class="action-group" style="margin-bottom:14px">'+button('Today','report:daily')+button('This week','report:weekly')+button('This month','report:monthly')+'</div><form id="report-filter" class="filter">'+field('From','start',f.start,'date','required')+field('To','end',f.end,'date','required')+sel('Project','project',projectNames(),f.project,'All projects')+'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="includePhotos" '+(f.includePhotos?'checked':'')+'> Include photos</label><button class="btn secondary" type="submit">Update preview</button></form><p class="muted">Print / Save PDF uses your phone or browser’s print dialog. Choose Save as PDF, or select a connected printer.</p></section>'+
  '<article class="report-paper" id="print-report"><header class="report-head"><div><h2>'+title+'</h2><p>'+esc(profile.company||'Engineering work log')+'</p></div><div><strong>'+esc(period)+'</strong><p>'+esc(f.project||'All projects')+'</p></div></header><div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap"><div><strong>Prepared by:</strong> '+esc(profile.full_name||session?.user?.email||'Demo user')+(profile.position?'<div>'+esc(profile.position)+'</div>':'')+'</div><div><strong>Total activities:</strong> '+rows.length+'<div><strong>Completed:</strong> '+rows.filter(l=>l.status==='Completed').length+'</div></div></div>'+(rows.length?reportRows:'<div class="empty">No activities in the selected report period.</div>')+'<footer class="report-foot">Generated '+esc(formatDate(localDay()))+' · Daily Work Report'+(demo?' · SAMPLE DATA':'')+'</footer></article>');
 }
