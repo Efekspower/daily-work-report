@@ -36,6 +36,7 @@ const labelStatus=s=>'<span class="status '+esc(s.toLowerCase().replaceAll(' ','
 const pathEncode=p=>p.split('/').map(encodeURIComponent).join('/');
 const sessionKey='dwr.session.'+base;
 const photoUrls=new Map();
+let draftId='new',entryId='',dirty=false,preparing=false,pending=[],waitingForSignal=false;
 let session=null,demo=false,logs=[],profile={},page='dashboard',editing=null,removedPhotos=new Set(),busy=false,refreshPromise=null;
 let historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};
 let reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};
@@ -44,15 +45,54 @@ let toastTimer;
 function tell(message){toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),4200);}
 function setSession(data){session={...data,expires_at:data.expires_at||Math.floor(Date.now()/1000)+(data.expires_in||3600)};if(configured)localStorage.setItem(sessionKey,JSON.stringify(session))}
 function clearSession(){session=null;for(const url of photoUrls.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);photoUrls.clear();if(configured)localStorage.removeItem(sessionKey)}
-async function authFetch(route,body){const res=await fetch(base+'/auth/v1/'+route,{method:'POST',cache:'no-store',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.msg||data.message||data.error_description||'Authentication failed.');return data;}
-async function refresh(){if(!session?.refresh_token)throw Error('Session expired. Sign in again.');if(refreshPromise)return refreshPromise;refreshPromise=authFetch('token?grant_type=refresh_token',{refresh_token:session.refresh_token}).then(setSession).catch(err=>{clearSession();throw err}).finally(()=>refreshPromise=null);return refreshPromise;}
-async function request(path,options={},retry=true){if(!session)throw Error('Sign in to access your records.');if(session.expires_at<Date.now()/1000+45)await refresh();const h={apikey:key,Authorization:'Bearer '+session.access_token,...options.headers};const res=await fetch(base+path,{cache:'no-store',...options,headers:h});if(res.status===401&&retry){await refresh();return request(path,options,false)}if(!res.ok){const err=await res.json().catch(()=>({}));throw Error(err.message||err.error_description||err.msg||'Request failed ('+res.status+')');}if(res.status===204)return null;return res.json().catch(()=>null);}
+// A lost connection must never look like a rejected login: only the server can end a session.
+class ConnectionError extends Error{constructor(message='No connection. Check your signal and try again.'){super(message);this.name='ConnectionError';}}
+async function send(url,options={},timeout=30000){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),timeout);
+ let res;try{res=await fetch(url,{cache:'no-store',...options,signal:ctl.signal});}catch{throw new ConnectionError();}finally{clearTimeout(timer);}
+ if(res.status>=500||res.status===429)throw new ConnectionError('The server is busy or unavailable. Please try again shortly.');
+ return res;
+}
+async function authFetch(route,body){const res=await send(base+'/auth/v1/'+route,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.msg||data.message||data.error_description||'Authentication failed.');return data;}
+async function refresh(){if(!session?.refresh_token)throw Error('Session expired. Sign in again.');if(refreshPromise)return refreshPromise;refreshPromise=authFetch('token?grant_type=refresh_token',{refresh_token:session.refresh_token}).then(setSession).catch(err=>{if(err instanceof ConnectionError)throw err;clearSession();throw Error('Your session has ended. Please sign in again.');}).finally(()=>refreshPromise=null);return refreshPromise;}
+async function request(path,options={},retry=true){if(!session)throw Error('Sign in to access your records.');if(session.expires_at<Date.now()/1000+45)await refresh();const h={apikey:key,Authorization:'Bearer '+session.access_token,...options.headers};const res=await send(base+path,{...options,headers:h},options.body instanceof Blob?120000:30000);if(res.status===401&&retry){await refresh();return request(path,options,false)}if(!res.ok){const err=await res.json().catch(()=>({}));throw Error(err.message||err.error_description||err.msg||'Request failed ('+res.status+')');}if(res.status===204)return null;return res.json().catch(()=>null);}
 const rest=(table,q='',method='GET',body,extra={})=>request('/rest/v1/'+table+(q?'?'+q:''),{method,headers:{'Content-Type':'application/json',Prefer:'return=representation',...extra},...(body===undefined?{}:{body:JSON.stringify(body)})});
 async function loadData(){
  if(demo)return;
  const all=[];let offset=0;
  while(true){const chunk=await rest('job_logs','select=*&order=job_date.desc,created_at.desc&limit=500&offset='+offset);if(!Array.isArray(chunk))throw Error('Unable to load job logs.');all.push(...chunk);if(chunk.length<500)break;offset+=500;}
  logs=all;const p=await rest('profiles','select=*&limit=1');profile=p?.[0]||{user_id:session.user.id,full_name:'',company:'',position:''};
+}
+// Text of an unfinished entry is kept on this device until it is saved, discarded or the user signs out.
+const draftPrefix=()=>'dwr.draft.'+(session?.user?.id||'demo')+'.';
+const readDraft=id=>{try{return JSON.parse(localStorage.getItem(draftPrefix()+id)||'null')}catch{return null}};
+const dropDraft=id=>{try{localStorage.removeItem(draftPrefix()+id)}catch{}};
+function hasDrafts(){try{return Object.keys(localStorage).some(k=>k.startsWith(draftPrefix()))}catch{return false}}
+function dropAllDrafts(){try{const prefix=draftPrefix();for(const k of Object.keys(localStorage))if(k.startsWith(prefix))localStorage.removeItem(k)}catch{}}
+function saveDraft(form){const values=Object.fromEntries(new FormData(form));delete values.photos;try{localStorage.setItem(draftPrefix()+draftId,JSON.stringify({id:entryId,values}))}catch{}}
+function clearPending(){for(const p of pending)URL.revokeObjectURL(p.url);pending=[];}
+// Large phone photos are resized to 2000 px JPEG so they upload quickly and stay under the storage limit.
+async function shrinkPhoto(file){
+ const allowed=['image/jpeg','image/png','image/webp'].includes(file.type);
+ if(allowed&&file.size<=800*1024)return file;
+ const url=URL.createObjectURL(file);
+ try{const img=new Image();img.src=url;await img.decode();
+  const scale=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(done=>canvas.toBlob(done,'image/jpeg',.85));if(!blob||blob.size>5242880)throw Error();return blob;
+ }catch{throw Error('"'+file.name+'" could not be read as a photo. Use a JPEG, PNG or WEBP image.');}finally{URL.revokeObjectURL(url);}
+}
+const keptPhotos=()=>(editing?.photo_paths||[]).filter(p=>!removedPhotos.has(p));
+function drawPending(){const out=$('#new-photos');if(!out)return;out.innerHTML=pending.map(p=>'<div class="photo"><img src="'+p.url+'" alt="'+esc(p.name)+'"><button type="button" class="icon-btn" data-action="remove-new:'+p.key+'" aria-label="Remove '+esc(p.name)+'">'+ic('close')+'</button></div>').join('');}
+async function addPhotos(input){
+ const files=[...input.files],form=input.form,note=$('#photo-note');input.value='';if(!files.length)return;
+ const room=6-keptPhotos().length-pending.length,problems=[];
+ if(files.length>room)problems.push('Only 6 photos fit in one entry; '+(files.length-Math.max(0,room))+' not added.');
+ preparing=true;input.disabled=true;note.textContent='Preparing photos…';
+ try{for(const file of files.slice(0,Math.max(0,room))){
+  try{const blob=await shrinkPhoto(file);if(!form.isConnected)return;pending.push({key:uid(),name:file.name,blob,url:URL.createObjectURL(blob),path:null});dirty=true;drawPending();}catch(e){problems.push(e.message);}
+ }}finally{if(form.isConnected){preparing=false;input.disabled=false;note.textContent=problems.join(' ');}}
 }
 async function getPhoto(path){if(photoUrls.has(path))return photoUrls.get(path);
  if(demo)return '';
@@ -75,6 +115,7 @@ function dashboard(){
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
  const projects=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
  shell(header('Work dashboard',formatDate(now)+' · '+(profile.full_name?'Hello, '+profile.full_name:'Your daily work overview'),button('New job entry','new','primary','plus'))+
+ (readDraft('new')?'<div class="notice draft-note"><span>You have an unfinished job entry.</span>'+button('Continue','new')+'</div>':'')+
  '<div class="stats">'+stat('Today',today.length,'Activities recorded')+stat('This month',thisMonth.length,'Activities recorded')+stat('Open jobs',open.length,'Not yet completed')+'</div><div class="layout"><section class="card"><div class="card-title"><h2>Recent activities</h2>'+button('View all','go:history')+'</div><div class="log-list">'+(recent.length?recent.map(logRow).join(''):empty())+'</div></section><div class="stack"><section class="card"><div class="card-title"><h2>Quick report</h2></div><p class="sub">Prepare a report for your daily records.</p><div class="form-actions" style="justify-content:flex-start">'+button('Today’s report','report:daily','primary','report')+button('This month','report:monthly')+'</div></section><section class="card"><div class="card-title"><h2>Projects</h2></div>'+(projects.length?projects.map(([p,n])=>'<div class="mini-item"><strong>'+esc(p)+'</strong><span class="chip">'+n+'</span></div>').join(''):empty('No projects yet','Project names appear with your entries.'))+'</section></div></div>');
 }
 const projectNames=()=>[...new Set(logs.map(l=>l.project).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -87,15 +128,21 @@ function history(){const f=historyFilters;const rows=filtered(f);
  shell(header('Job history','Search, review and update your saved daily work logs.',button('New job entry','new','primary','plus'))+'<section class="card"><form id="history-filter" class="filter"><div class="wide">'+field('Search','q',f.q,'search','placeholder="Job title, equipment, findings…"')+'</div>'+sel('Project','project',projectNames(),f.project,'All projects')+field('From','start',f.start,'date')+field('To','end',f.end,'date')+sel('Status','status',statuses,f.status,'All statuses')+sel('Category','category',categories,f.category,'All categories')+'<div class="action-group" style="align-items:end"><button class="btn primary" type="submit">Apply filters</button>'+button('Reset','reset-history')+'</div></form><div class="card-title"><h2>Job logs</h2><span class="muted">'+rows.length+' '+(rows.length===1?'record':'records')+'</span></div><div class="log-list">'+(rows.length?rows.map(logRow).join(''):empty('No matching job logs','Change the filters or add a new activity.'))+'</div></section>');}
 function photoBlock(path){return '<div class="photo" data-existing-photo="'+esc(path)+'"><img data-photo-path="'+esc(path)+'" alt="Job attachment"><button type="button" class="icon-btn" data-action="remove-photo:'+esc(path)+'" aria-label="Remove attachment">'+ic('close')+'</button></div>';}
 function entry(){
- const l=editing||{job_date:localDay(),status:'Pending',category:'Inspection',progress:0,photo_paths:[]};
- shell(header(editing?'Edit job entry':'New job entry','Record the work performed and any follow-up actions.',button('Back to history','go:history','secondary'))+
+ clearPending();preparing=false;dirty=false;draftId=editing?.id||'new';
+ const draft=readDraft(draftId);entryId=editing?.id||draft?.id||uid();
+ // The server may have stored the entry even though the reply was lost: continue as an edit, not a duplicate.
+ if(!editing&&draft)editing=logs.find(x=>x.id===draft.id)||null;
+ const l={job_date:localDay(),status:'Pending',category:'Inspection',progress:0,photo_paths:[],...editing,...draft?.values};
+ shell(header(editing?'Edit job entry':'New job entry','Record the work performed and any follow-up actions.',button('Back to history','go:history','secondary'))+(draft?'<div class="notice draft-note"><span>Your unsaved draft was restored. Photos need to be added again.</span>'+button('Discard draft','discard-draft')+'</div>':'')+
  '<form id="entry-form"><section class="card form-section"><h2>Job details</h2><div class="form-grid">'+field('Work date','job_date',l.job_date,'date','required')+sel('Job category','category',categories,l.category)+
  '<div class="span2">'+field('Job title','title',l.title,'text','required maxlength="200" placeholder="e.g. Emergency shower inspection"')+'</div>'+
  field('Project / client','project',l.project,'text','list="project-list" maxlength="120" placeholder="e.g. MLNG"')+'<datalist id="project-list">'+projectNames().map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'+field('Location / equipment','location',l.location,'text','maxlength="160" placeholder="Site or equipment reference"')+'</div></section>'+
  '<section class="card form-section"><h2>Work activity</h2><div class="form-grid">'+area('Work performed','description',l.description,'Describe the activities carried out…')+area('Findings / issues','findings',l.findings,'Observations, defects or concerns…')+area('Follow-up action','follow_up',l.follow_up,'What needs to happen next?')+sel('Status','status',statuses,l.status)+field('Progress (%)','progress',l.progress,'number','min="0" max="100" required')+'</div></section>'+
- '<section class="card form-section"><h2>Photo evidence</h2><div class="field"><label for="photos">Attach site photographs</label><input type="file" id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple><small>JPEG, PNG or WEBP. Up to 6 photos per entry, each 5 MB maximum.</small></div><div class="photo-grid" id="existing-photos">'+(l.photo_paths||[]).map(photoBlock).join('')+'</div><div class="photo-grid" id="new-photos"></div></section><div class="form-actions">'+button('Cancel','go:history')+'<button type="submit" class="btn primary">'+(editing?'Save changes':'Save job entry')+'</button></div><div id="form-error" role="alert"></div></form>');
+ '<section class="card form-section"><h2>Photo evidence</h2><div class="field"><label for="photos">Attach site photographs</label><input type="file" id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple><small>Up to 6 photos per entry. Large photos are resized automatically.</small><small id="photo-note" role="status"></small></div><div class="photo-grid" id="existing-photos">'+(l.photo_paths||[]).map(photoBlock).join('')+'</div><div class="photo-grid" id="new-photos"></div></section><div class="form-actions">'+button('Cancel','go:history')+'<button type="submit" class="btn primary">'+(editing?'Save changes':'Save job entry')+'</button></div><div id="form-error" role="alert"></div></form>');
  $('#status').addEventListener('change',()=>{if($('#status').value==='Completed')$('#progress').value=100;else if($('#status').value==='Pending')$('#progress').value=0;});
- $('#photos').addEventListener('change',()=>{const out=$('#new-photos');out.replaceChildren();for(const file of $('#photos').files){const card=document.createElement('div');card.className='photo';const caption=document.createElement('small');caption.textContent=file.name;card.append(caption);out.append(card)}});
+ $('#photos').addEventListener('change',e=>addPhotos(e.target));
+ const form=$('#entry-form'),keep=e=>{if(e.target.id==='photos')return;dirty=true;saveDraft(form);};
+ form.addEventListener('input',keep);form.addEventListener('change',keep);
 }
 function reports(){
  const f=reportFilters, rows=filtered(f).slice().reverse(),title='Daily Work Report';
@@ -106,8 +153,29 @@ function reports(){
  '<article class="report-paper" id="print-report"><header class="report-head"><div><h2>'+title+'</h2><p>'+esc(profile.company||'Engineering work log')+'</p></div><div><strong>'+esc(period)+'</strong><p>'+esc(f.project||'All projects')+'</p></div></header><div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap"><div><strong>Prepared by:</strong> '+esc(profile.full_name||session?.user?.email||'Demo user')+(profile.position?'<div>'+esc(profile.position)+'</div>':'')+'</div><div><strong>Total activities:</strong> '+rows.length+'<div><strong>Completed:</strong> '+rows.filter(l=>l.status==='Completed').length+'</div></div></div>'+(rows.length?reportRows:'<div class="empty">No activities in the selected report period.</div>')+'<footer class="report-foot">Generated '+esc(formatDate(localDay()))+' · Daily Work Report'+(demo?' · SAMPLE DATA':'')+'</footer></article>');
 }
 function settings(){shell(header('Settings','Manage your report identity and account.')+'<section class="card"><div class="card-title"><h2>Report identity</h2></div><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section><section class="card" style="margin-top:16px"><h2>Account</h2><p class="sub">'+esc(session?.user?.email||'Local sample demo')+'</p><div class="form-actions" style="justify-content:flex-start">'+button('Sign out','logout','secondary','logout')+'</div></section>');}
-function render(){if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,settings}[page]||dashboard)();}
-function go(p){page=p;window.scrollTo({top:0,behavior:'instant'});render();}
+function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
+ return ['Daily Work Report',f.start===f.end?f.start:f.start+' to '+f.end,project].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-');}
+function offline(message){waitingForSignal=true;app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
+function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class="sub" role="status">Loading your records…</p></main>';}
+function render(){document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,settings}[page]||dashboard)();}
+const pageState=()=>({page,edit:page==='entry'?editing?.id||null:null});
+function go(p,replace=false){const same=p===page;page=p;dirty=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
+const mayLeaveForGood=()=>!hasDrafts()||confirm('Sign out? Your unfinished draft on this device will be deleted.');
+const mayLeave=()=>page!=='entry'||!dirty||confirm('Leave this entry? Your text is kept as a draft, but photo changes are not.');
+// Restore the page held in browser history (Back button, reload, or signing in again).
+function resume(state=window.history.state){
+ removedPhotos.clear();editing=null;let next=['dashboard','history','entry','report','settings'].includes(state?.page)?state.page:'dashboard';
+ if(next==='entry'&&state.edit){editing=logs.find(l=>l.id===state.edit)||null;if(!editing)next='history';}
+ go(next,true);
+}
+window.addEventListener('popstate',e=>{
+ if(!demo&&!session){login();return;}
+ if(waitingForSignal)return;
+ if(busy||!mayLeave()){window.history.pushState(pageState(),'');return;}
+ resume(e.state);
+});
+window.addEventListener('beforeunload',e=>{if(page==='entry'&&dirty)e.preventDefault();});
+window.addEventListener('online',()=>{if(waitingForSignal)start();});
 function demoStart(){
  demo=true;profile={full_name:'Demo Engineer',company:'Sample Engineering Company',position:'Mechanical Engineer'};
  const day=localDay(),created_at=new Date().toISOString();
@@ -115,24 +183,41 @@ function demoStart(){
  logs=[make('Emergency shower inspection','MLNG','Inspection','Checked water flow, nozzle condition and accessibility.','Completed',100),make('Material preparation','Samalaju','Procurement','Reviewed spare parts availability for the upcoming maintenance work.','In progress',60),make('Technical documentation','Office','Documentation','Updated job records and prepared the technical report.','Pending',0)];
  go('dashboard');
 }
-async function uploadPhotos(id,files){const paths=[];try{for(const file of files){const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];const path=session.user.id+'/'+id+'/'+uid()+'.'+ext;await request('/storage/v1/object/job-photos/'+pathEncode(path),{method:'POST',headers:{'Content-Type':file.type,'x-upsert':'false'},body:file});paths.push(path);}return paths;}catch(e){for(const p of paths)await deletePhoto(p).catch(()=>{});throw e}}
+async function uploadPhotos(id){for(const p of pending){if(p.path)continue;const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[p.blob.type];const path=session.user.id+'/'+id+'/'+uid()+'.'+ext;await request('/storage/v1/object/job-photos/'+pathEncode(path),{method:'POST',headers:{'Content-Type':p.blob.type,'x-upsert':'false'},body:p.blob});p.path=path;}}
 async function deletePhoto(p){if(demo){const u=photoUrls.get(p);if(u)URL.revokeObjectURL(u);photoUrls.delete(p);return;}await request('/storage/v1/object/job-photos/'+pathEncode(p),{method:'DELETE'});}
 function setFormBusy(form,value){busy=value;for(const btn of form.querySelectorAll('button'))btn.disabled=value;}
 async function saveEntry(form){
- const f=Object.fromEntries(new FormData(form));const files=[...$('#photos').files];
- const existing=(editing?.photo_paths||[]).filter(p=>!removedPhotos.has(p));
- if(existing.length+files.length>6)throw Error('A maximum of six photos is allowed per entry.');
- if(files.some(x=>x.size>5242880||!['image/jpeg','image/png','image/webp'].includes(x.type)))throw Error('Use JPEG, PNG or WEBP photos up to 5 MB each.');
- const id=editing?.id||uid();const record={id,job_date:f.job_date,title:f.title.trim(),project:f.project.trim(),location:f.location.trim(),category:f.category,description:f.description.trim(),findings:f.findings.trim(),follow_up:f.follow_up.trim(),status:f.status,progress:f.status==='Completed'?100:Number(f.progress)};
+ if(preparing)throw Error('Photos are still being prepared. Try again in a moment.');
+ const f=Object.fromEntries(new FormData(form)),existing=keptPhotos(),id=entryId;
+ const record={id,job_date:f.job_date,title:f.title.trim(),project:f.project.trim(),location:f.location.trim(),category:f.category,description:f.description.trim(),findings:f.findings.trim(),follow_up:f.follow_up.trim(),status:f.status,progress:f.status==='Completed'?100:Number(f.progress)};
  if(!record.title)throw Error('Enter a job title.');
- let added=[];
- if(demo){added=files.map(file=>{const p='demo/'+uid();photoUrls.set(p,URL.createObjectURL(file));return p;});const l={...(editing||{created_at:new Date().toISOString()}),...record,photo_paths:[...existing,...added]};logs=logs.filter(row=>row.id!==id).concat(l);}
- else{added=await uploadPhotos(id,files);try{const data={...record,user_id:session.user.id,photo_paths:[...existing,...added]};if(editing)await rest('job_logs','id=eq.'+id,'PATCH',data);else await rest('job_logs','','POST',data);}catch(e){for(const p of added)await deletePhoto(p).catch(()=>{});throw e}}
+ saveDraft(form);
+ let saved;
+ if(demo){for(const p of pending){p.path='demo/'+uid();photoUrls.set(p.path,URL.createObjectURL(p.blob));}saved={...(editing||{created_at:new Date().toISOString()}),...record,photo_paths:[...existing,...pending.map(p=>p.path)]};}
+ else{
+  try{
+   await uploadPhotos(id);
+   const data={...record,user_id:session.user.id,photo_paths:[...existing,...pending.map(p=>p.path)]};
+   // Fixed id + upsert: retrying after a lost reply updates the same record instead of adding a second one.
+   const rows=editing?await rest('job_logs','id=eq.'+id,'PATCH',data):await rest('job_logs','on_conflict=id','POST',data,{Prefer:'resolution=merge-duplicates,return=representation'});
+   if(!Array.isArray(rows))throw new ConnectionError('The reply was cut off. Press save again to make sure it is stored.');
+   if(!rows.length){
+    editing=null;entryId=uid();removedPhotos.clear();$('#existing-photos')?.replaceChildren();
+    throw Error('Not saved: this job was deleted on another device. Press save again to store it as a new job.');
+   }
+   saved=rows[0];
+  }catch(e){
+   // After a lost connection the photos stay uploaded for the retry; after a refusal they are cleaned up.
+   if(!(e instanceof ConnectionError)&&session)for(const p of pending)if(p.path){await deletePhoto(p.path).catch(()=>{});p.path=null;}
+   throw e;
+  }
+ }
+ dropDraft(draftId);logs=logs.filter(row=>row.id!==id).concat(saved);
  let cleanupFailed=false;
  for(const p of removedPhotos){try{await deletePhoto(p);}catch{cleanupFailed=true;}}
- editing=null;removedPhotos.clear();
- if(!demo){try{await loadData();}catch(e){tell('Saved, but refreshing the logs failed. Please sign in again.');go('history');return;}}
- go('history');tell(cleanupFailed?'Job saved. An old photo could not be removed from storage.':'Job entry saved.');
+ editing=null;removedPhotos.clear();clearPending();
+ let stale=false;if(!demo){try{await loadData();}catch{stale=true;}}
+ go('history',true);tell(cleanupFailed?'Job saved. An old photo could not be removed from storage.':stale?'Job saved. The list could not be refreshed yet.':'Job entry saved.');
 }
 async function removeJob(id){const l=logs.find(x=>x.id===id);if(!l||!confirm('Delete "'+l.title+'"? This cannot be undone.'))return;
  if(!demo)await rest('job_logs','id=eq.'+id,'DELETE');
@@ -148,28 +233,40 @@ app.addEventListener('click',async e=>{
  const [action,...restAction]=target.dataset.action.split(':');const arg=restAction.join(':');
  try{
  if(action==='demo'){demoStart();return;}
- if(action==='go'){go(arg);return;}
+ if(action==='go'){if(mayLeave())go(arg);return;}
+ if(action==='retry'){await start();return;}
+ if(action==='discard-draft'){if(!confirm('Discard this draft? The text cannot be recovered.'))return;dropDraft(draftId);removedPhotos.clear();if(draftId==='new')editing=null;render();return;}
+ if(action==='remove-new'){const p=pending.find(x=>x.key===arg);if(p){URL.revokeObjectURL(p.url);pending=pending.filter(x=>x!==p);if(p.path)deletePhoto(p.path).catch(()=>{});drawPending();}return;}
  if(action==='new'){editing=null;removedPhotos.clear();go('entry');return;}
  if(action==='edit'){editing=logs.find(l=>l.id===arg)||null;removedPhotos.clear();if(editing)go('entry');return;}
  if(action==='delete'){busy=true;await removeJob(arg);return;}
- if(action==='remove-photo'){removedPhotos.add(arg);target.closest('.photo').remove();return;}
+ if(action==='remove-photo'){dirty=true;removedPhotos.add(arg);target.closest('.photo').remove();return;}
  if(action==='reset-history'){historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};render();return;}
  if(action==='report'){const [start,end]=reportPresets[arg]();reportFilters={...reportFilters,start,end};go('report');return;}
  if(action==='print'){await printReport();return;}
- if(action==='logout'){if(!demo&&session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}clearSession();demo=false;logs=[];profile={};editing=null;removedPhotos.clear();historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};page='dashboard';login();return;}
- }catch(err){tell(err.message||'Something went wrong.');}finally{busy=false;}
+ if(action==='logout'){if(!mayLeaveForGood())return;dropAllDrafts();dirty=false;clearPending();if(!demo&&session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}clearSession();demo=false;logs=[];profile={};editing=null;removedPhotos.clear();historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};page='dashboard';window.history.replaceState(pageState(),'');render();return;}
+ }catch(err){if(!demo&&!session)login(err.message);else tell(err.message||'Something went wrong.');}finally{busy=false;}
 });
 app.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;const form=e.target;if(!(form instanceof HTMLFormElement))return;
  const f=Object.fromEntries(new FormData(form));
  setFormBusy(form,true);
  try{
- if(form.id==='login-form'){setSession(await authFetch('token?grant_type=password',{email:f.email,password:f.password}));await loadData();go('dashboard');}
+ if(form.id==='login-form'){setSession(await authFetch('token?grant_type=password',{email:f.email,password:f.password}));await loadData();resume();}
  if(form.id==='entry-form'){await saveEntry(form);}
  if(form.id==='history-filter'){if(f.start&&f.end&&f.start>f.end)throw Error('Start date must be before end date.');historyFilters=f;render();}
  if(form.id==='report-filter'){if(f.start>f.end)throw Error('Start date must be before end date.');reportFilters={...f,includePhotos:f.includePhotos==='on'};render();}
  if(form.id==='profile-form'){const p={...f};if(demo)profile={...profile,...p};else {p.user_id=session.user.id;await rest('profiles','on_conflict=user_id','POST',p,{Prefer:'resolution=merge-duplicates,return=representation'});profile={...profile,...p};}render();tell('Report identity saved.');}
- }catch(err){if(form.id==='login-form'){clearSession();logs=[];profile={};login(err.message);}else if(form.id==='entry-form'){const error=$('#form-error');if(error){error.className='error';error.style.marginTop='12px';error.textContent=err.message}}else {tell(err.message||'Something went wrong.');}}finally{setFormBusy(form,false);}
+ }catch(err){if(form.id!=='login-form'&&!demo&&!session){dirty=false;login(err.message+(form.id==='entry-form'?' Your text is kept as a draft.':''));}else if(form.id==='login-form'){clearSession();logs=[];profile={};login(err.message);}else if(form.id==='entry-form'){const error=$('#form-error');if(error){error.className='error';error.style.marginTop='12px';error.textContent=err.message}}else {tell(err.message||'Something went wrong.');}}finally{setFormBusy(form,false);}
 });
-async function init(){if(configured){try{session=JSON.parse(localStorage.getItem(sessionKey)||'null');if(session){if(session.expires_at<Date.now()/1000+45)await refresh();await loadData();go('dashboard');return;}}catch{clearSession();login('Please sign in again.');return;}}login();if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+async function start(){
+ waitingForSignal=false;loading();
+ try{if(session.expires_at<Date.now()/1000+45)await refresh();await loadData();resume();}
+ catch(err){if(session)offline(err.message);else login(err.message);}
+}
+async function init(){
+ if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+ if(configured){try{session=JSON.parse(localStorage.getItem(sessionKey)||'null')}catch{clearSession()}}
+ if(session)await start();else login();
+}
 init();

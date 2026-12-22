@@ -1,4 +1,4 @@
-# Daily Work Report v1.0 — GitHub Pages deployment
+# Daily Work Report v1.1 — GitHub Pages deployment
 
 This web app is configured with the dedicated Daily-Work-Report Supabase project. It does not connect to Inventory QR.
 
@@ -16,6 +16,13 @@ Open https://supabase.com/dashboard/project/rryqzuajavzimmjdhdmg . The database 
 Under Authentication > Users, add your own user with the email and strong password you want to use in this app. Confirm the user email in the dashboard if appropriate. Disable public signup for a personal application in Authentication settings. Do not enter or commit your password anywhere in GitHub. The publishable API key included in config.js is intended for public browser use; database RLS is what protects work logs. Never put a service-role or secret key into the frontend.
 
 Set the Site URL in the project's Authentication URL configuration to the exact deployed Pages URL. No GitHub login to the report app is required; sign in to the report app with the account you just created through Supabase.
+
+## Version 1.1
+
+- A weak or lost connection no longer signs you out; the app offers Retry.
+- Unfinished entries are kept as a draft on the device until saved, discarded or signed out. Photos are not part of the draft.
+- Large photos are resized before upload, previewed, and can be added in several steps.
+- The Back button moves between pages, and saved PDFs are named by date and project.
 
 ## Development
 
