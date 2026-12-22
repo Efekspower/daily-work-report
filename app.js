@@ -36,7 +36,7 @@ const labelStatus=s=>'<span class="status '+esc(s.toLowerCase().replaceAll(' ','
 const pathEncode=p=>p.split('/').map(encodeURIComponent).join('/');
 const sessionKey='dwr.session.'+base;
 const photoUrls=new Map();
-let draftId='new',entryId='',dirty=false,preparing=false,pending=[],captions={},waitingForSignal=false;
+let draftId='new',entryId='',threadId=null,continuing=null,dirty=false,preparing=false,pending=[],captions={},waitingForSignal=false;
 let session=null,demo=false,logs=[],profile={},page='dashboard',editing=null,removedPhotos=new Set(),busy=false,refreshPromise=null;
 let historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};
 let reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};
@@ -110,9 +110,14 @@ function header(title,sub,action=''){return '<header class="pagehead"><div><h1>'
 function shell(content){const name=profile.full_name||session?.user?.email||'Demo user';app.innerHTML='<div class="shell"><aside class="sidebar">'+brand()+nav()+'<div class="side-bottom"><div class="side-account"><div class="avatar">'+esc(name.charAt(0).toUpperCase())+'</div><div><strong>'+esc(name)+'</strong><small>'+esc(profile.position||'Work log')+'</small></div></div>'+button('Sign out','logout','ghost','logout')+'</div></aside><main class="main">'+(demo?'<div class="demo-banner">Sample demo — records are temporary and are not uploaded.</div>':'')+content+'</main>'+nav(true)+'</div>';fillPhotos();}
 function empty(title='No job logs',description='Add a job entry to start your record.'){return '<div class="empty">'+ic('log')+'<strong>'+esc(title)+'</strong>'+esc(description)+'</div>'}
 function stat(c,n,sub){return '<div class="stat"><span class="caption">'+esc(c)+'</span><strong>'+n+'</strong><span class="stat-note">'+esc(sub)+'</span></div>'}
-function logRow(l){return '<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(l.title)+'</div><div class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category].filter(Boolean).join(' • '))+'</div>'+(l.description?'<p class="log-summary">'+esc(l.description.length>160?l.description.slice(0,160)+'…':l.description)+'</p>':'')+'</div><div class="row-actions">'+labelStatus(l.status)+'<button type="button" aria-label="Edit '+esc(l.title)+'" title="Edit job" class="icon-btn" data-action="edit:'+esc(l.id)+'">'+ic('edit')+'</button><button type="button" aria-label="Delete '+esc(l.title)+'" title="Delete job" class="icon-btn" data-action="delete:'+esc(l.id)+'">'+ic('trash')+'</button></div></article>';}
+// A job worked on over several days is a thread of entries that share the first entry's id (thread_id).
+const threadKey=l=>l.thread_id||l.id;
+const thread=l=>logs.filter(x=>threadKey(x)===threadKey(l)).sort((a,b)=>a.job_date.localeCompare(b.job_date)||a.created_at.localeCompare(b.created_at));
+const isOpen=l=>l.status!=='Completed'&&thread(l).at(-1)?.id===l.id;
+function threadDates(l){const all=thread(l);if(all.length<2||all[0].id===l.id)return '';return 'Started '+formatDate(all[0].job_date)+(l.status==='Completed'?', completed '+formatDate(l.job_date):'');}
+function logRow(l){return '<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(l.title)+'</div><div class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category,threadDates(l)].filter(Boolean).join(' • '))+'</div>'+(l.description?'<p class="log-summary">'+esc(l.description.length>160?l.description.slice(0,160)+'…':l.description)+'</p>':'')+'</div><div class="row-actions">'+labelStatus(l.status)+(isOpen(l)?'<button type="button" class="btn secondary compact" data-action="continue:'+esc(l.id)+'" aria-label="Continue '+esc(l.title)+'">Continue</button>':'')+'<button type="button" aria-label="Edit '+esc(l.title)+'" title="Edit job" class="icon-btn" data-action="edit:'+esc(l.id)+'">'+ic('edit')+'</button><button type="button" aria-label="Delete '+esc(l.title)+'" title="Delete job" class="icon-btn" data-action="delete:'+esc(l.id)+'">'+ic('trash')+'</button></div></article>';}
 function dashboard(){
- const now=localDay(),thisMonth=logs.filter(l=>l.job_date.startsWith(now.slice(0,7))),today=logs.filter(l=>l.job_date===now),open=logs.filter(l=>l.status!=='Completed');
+ const now=localDay(),thisMonth=logs.filter(l=>l.job_date.startsWith(now.slice(0,7))),today=logs.filter(l=>l.job_date===now),open=logs.filter(isOpen);
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
  const projects=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
  shell(header('Work dashboard',formatDate(now)+' · '+(profile.full_name?'Hello, '+profile.full_name:'Your daily work overview'),button('New job entry','new','primary','plus'))+
@@ -129,13 +134,15 @@ function history(){const f=historyFilters;const rows=filtered(f);
  shell(header('Job history','Search, review and update your saved daily work logs.')+'<section class="card"><form id="history-filter" class="filter"><div class="wide">'+field('Search','q',f.q,'search','placeholder="Job title, equipment, findings…"')+'</div>'+sel('Project','project',projectNames(),f.project,'All projects')+field('From','start',f.start,'date')+field('To','end',f.end,'date')+sel('Status','status',statuses,f.status,'All statuses')+sel('Category','category',categories,f.category,'All categories')+'<div class="action-group" style="align-items:end"><button class="btn primary" type="submit">Apply filters</button>'+button('Reset','reset-history')+'</div></form><div class="card-title"><h2>Job logs</h2><span class="muted">'+rows.length+' '+(rows.length===1?'record':'records')+'</span></div><div class="log-list">'+(rows.length?rows.map(logRow).join(''):empty('No matching job logs','Change the filters or add a new activity.'))+'</div></section>');}
 function photoBlock(path){return '<div class="photo" data-existing-photo="'+esc(path)+'"><img data-photo-path="'+esc(path)+'" alt="Job attachment"><button type="button" class="icon-btn" data-action="remove-photo:'+esc(path)+'" aria-label="Remove attachment">'+ic('close')+'</button>'+captionInput('data-caption-path="'+esc(path)+'"',captions[path]||'')+'</div>';}
 function entry(){
- clearPending();preparing=false;dirty=false;draftId=editing?.id||'new';
+ clearPending();preparing=false;dirty=false;draftId=editing?.id||(continuing?'continue-'+threadKey(continuing):'new');
  const draft=readDraft(draftId);entryId=editing?.id||draft?.id||uid();
  // The server may have stored the entry even though the reply was lost: continue as an edit, not a duplicate.
  if(!editing&&draft)editing=logs.find(x=>x.id===draft.id)||null;
+ threadId=editing?editing.thread_id||null:continuing?threadKey(continuing):null;
+ const carried=!editing&&continuing?{title:continuing.title,project:continuing.project,location:continuing.location,category:continuing.category,status:continuing.status==='Pending'?'In progress':continuing.status,progress:continuing.progress}:{};
  captions={...editing?.photo_captions,...draft?.captions};
- const l={job_date:localDay(),status:'Pending',category:'Inspection',progress:0,photo_paths:[],...editing,...draft?.values};
- shell(header(editing?'Edit job entry':'New job entry','Record the work performed and any follow-up actions.',button('Back to history','go:history','secondary'))+(draft?'<div class="notice draft-note"><span>Your unsaved draft was restored. Photos need to be added again.</span>'+button('Discard draft','discard-draft')+'</div>':'')+
+ const l={job_date:localDay(),status:'Pending',category:'Inspection',progress:0,photo_paths:[],...carried,...editing,...draft?.values};
+ shell(header(editing?'Edit job entry':continuing?'Continue job':'New job entry',!editing&&continuing?'Last entry '+formatDate(continuing.job_date)+': '+continuing.status+', '+continuing.progress+'%. Record the work done since then.':'Record the work performed and any follow-up actions.',button('Back to history','go:history','secondary'))+(draft?'<div class="notice draft-note"><span>Your unsaved draft was restored. Photos need to be added again.</span>'+button('Discard draft','discard-draft')+'</div>':'')+
  '<form id="entry-form"><section class="card form-section"><h2>Job details</h2><div class="form-grid">'+field('Work date','job_date',l.job_date,'date','required')+sel('Job category','category',categories,l.category)+
  '<div class="span2">'+field('Job title','title',l.title,'text','required maxlength="200" placeholder="e.g. Emergency shower inspection"')+'</div>'+
  field('Project / client','project',l.project,'text','list="project-list" maxlength="120" placeholder="e.g. WBE, MLNG"')+'<datalist id="project-list">'+projectNames().map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'+field('Location / equipment','location',l.location,'text','maxlength="160" placeholder="Site or equipment reference"')+'</div></section>'+
@@ -165,7 +172,7 @@ function reports(){
  const f=reportFilters, rows=filtered(f).slice().reverse(),title='Daily Work Report';
  const period=f.start===f.end&&f.start?formatDate(f.start):(f.start?formatDate(f.start):'All dates')+' – '+(f.end?formatDate(f.end):'Present');
  const actions=button('Print / Save PDF','print','primary','print');
- const reportRows=rows.map((l,i)=>'<section class="report-section"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h3>'+(i+1)+'. '+esc(l.title)+'</h3>'+labelStatus(l.status)+'</div><p class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category].filter(Boolean).join(' | '))+'</p><dl><dt>Work performed</dt><dd>'+esc(l.description||'—')+'</dd><dt>Findings</dt><dd>'+esc(l.findings||'—')+'</dd><dt>Follow-up</dt><dd>'+esc(l.follow_up||'—')+'</dd><dt>Progress</dt><dd>'+esc(l.progress)+'%</dd></dl>'+(f.includePhotos?reportPhotos(l,i+1):'')+'</section>').join('');
+ const reportRows=rows.map((l,i)=>'<section class="report-section"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h3>'+(i+1)+'. '+esc(l.title)+'</h3>'+labelStatus(l.status)+'</div><p class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category].filter(Boolean).join(' | '))+'</p>'+(threadDates(l)?'<p class="report-dates">'+esc(threadDates(l))+'</p>':'')+'<dl><dt>Work performed</dt><dd>'+esc(l.description||'—')+'</dd><dt>Findings</dt><dd>'+esc(l.findings||'—')+'</dd><dt>Follow-up</dt><dd>'+esc(l.follow_up||'—')+'</dd><dt>Progress</dt><dd>'+esc(l.progress)+'%</dd></dl>'+(f.includePhotos?reportPhotos(l,i+1):'')+'</section>').join('');
  shell(header('Reports','Preview a report and print or save it as an A4 PDF.',actions)+'<section class="card no-print"><div class="card-title"><h2>Report period</h2></div><div class="action-group" style="margin-bottom:14px">'+button('Today','report:daily')+button('This week','report:weekly')+button('This month','report:monthly')+'</div><form id="report-filter" class="filter">'+field('From','start',f.start,'date','required')+field('To','end',f.end,'date','required')+sel('Project','project',projectNames(),f.project,'All projects')+'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="includePhotos" '+(f.includePhotos?'checked':'')+'> Include photos</label><button class="btn secondary" type="submit">Update preview</button></form><p class="muted">Print / Save PDF uses your phone or browser’s print dialog. Choose Save as PDF, or select a connected printer.</p></section>'+
  '<article class="report-paper" id="print-report"><header class="report-head"><div><h2>'+title+'</h2><p>'+esc(profile.company||'Engineering work log')+'</p></div><div><strong>'+esc(period)+'</strong><p>'+esc(f.project||'All projects')+'</p></div></header><div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap"><div><strong>Prepared by:</strong> '+esc(profile.full_name||session?.user?.email||'Demo user')+(profile.position?'<div>'+esc(profile.position)+'</div>':'')+'</div><div><strong>Total activities:</strong> '+rows.length+'<div><strong>Completed:</strong> '+rows.filter(l=>l.status==='Completed').length+'</div></div></div>'+(rows.length?reportRows:'<div class="empty">No activities in the selected report period.</div>')+'<footer class="report-foot">Generated '+esc(formatDate(localDay()))+' · Daily Work Report'+(demo?' · SAMPLE DATA':'')+'</footer></article>');
 }
@@ -175,14 +182,15 @@ function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=
 function offline(message){waitingForSignal=true;app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
 function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class="sub" role="status">Loading your records…</p></main>';}
 function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,settings}[page]||dashboard)();}
-const pageState=()=>({page,edit:page==='entry'?editing?.id||null:null});
+const pageState=()=>({page,edit:page==='entry'?editing?.id||null:null,cont:page==='entry'&&!editing?continuing?.id||null:null});
 function go(p,replace=false){const same=p===page;page=p;dirty=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
 const mayLeaveForGood=()=>!hasDrafts()||confirm('Sign out? Your unfinished draft on this device will be deleted.');
 const mayLeave=()=>page!=='entry'||!dirty||confirm('Leave this entry? Your text is kept as a draft, but photo changes are not.');
 // Restore the page held in browser history (Back button, reload, or signing in again).
 function resume(state=window.history.state){
- removedPhotos.clear();editing=null;let next=['dashboard','history','entry','report','settings'].includes(state?.page)?state.page:'dashboard';
+ removedPhotos.clear();editing=null;continuing=null;let next=['dashboard','history','entry','report','settings'].includes(state?.page)?state.page:'dashboard';
  if(next==='entry'&&state.edit){editing=logs.find(l=>l.id===state.edit)||null;if(!editing)next='history';}
+ if(next==='entry'&&state.cont){continuing=logs.find(l=>l.id===state.cont)||null;if(!continuing)next='history';}
  go(next,true);
 }
 window.addEventListener('popstate',e=>{
@@ -207,7 +215,7 @@ const savedCaptions=existing=>Object.fromEntries([...existing.map(p=>[p,captions
 async function saveEntry(form){
  if(preparing)throw Error('Photos are still being prepared. Try again in a moment.');
  const f=Object.fromEntries(new FormData(form)),existing=keptPhotos(),id=entryId;
- const record={id,job_date:f.job_date,title:f.title.trim(),project:f.project.trim(),location:f.location.trim(),category:f.category,description:f.description.trim(),findings:f.findings.trim(),follow_up:f.follow_up.trim(),status:f.status,progress:f.status==='Completed'?100:Number(f.progress)};
+ const record={id,thread_id:threadId,job_date:f.job_date,title:f.title.trim(),project:f.project.trim(),location:f.location.trim(),category:f.category,description:f.description.trim(),findings:f.findings.trim(),follow_up:f.follow_up.trim(),status:f.status,progress:f.status==='Completed'?100:Number(f.progress)};
  if(!record.title)throw Error('Enter a job title.');
  saveDraft(form);
  let saved;
@@ -233,7 +241,7 @@ async function saveEntry(form){
  dropDraft(draftId);logs=logs.filter(row=>row.id!==id).concat(saved);
  let cleanupFailed=false;
  for(const p of removedPhotos){try{await deletePhoto(p);}catch{cleanupFailed=true;}}
- editing=null;removedPhotos.clear();clearPending();
+ editing=null;continuing=null;removedPhotos.clear();clearPending();
  let stale=false;if(!demo){try{await loadData();}catch{stale=true;}}
  go('history',true);tell(cleanupFailed?'Job saved. An old photo could not be removed from storage.':stale?'Job saved. The list could not be refreshed yet.':'Job entry saved.');
 }
@@ -253,17 +261,18 @@ app.addEventListener('click',async e=>{
  if(action==='demo'){demoStart();return;}
  if(action==='go'){if(mayLeave())go(arg);return;}
  if(action==='retry'){await start();return;}
- if(action==='discard-draft'){if(!confirm('Discard this draft? The text cannot be recovered.'))return;dropDraft(draftId);removedPhotos.clear();if(draftId==='new')editing=null;render();return;}
+ if(action==='discard-draft'){if(!confirm('Discard this draft? The text cannot be recovered.'))return;dropDraft(draftId);removedPhotos.clear();if(draftId!==editing?.id)editing=null;render();return;}
  if(action==='remove-new'){const p=pending.find(x=>x.key===arg);if(p){URL.revokeObjectURL(p.url);pending=pending.filter(x=>x!==p);if(p.path)deletePhoto(p.path).catch(()=>{});drawPending();}return;}
- if(action==='new'){editing=null;removedPhotos.clear();go('entry');return;}
- if(action==='edit'){editing=logs.find(l=>l.id===arg)||null;removedPhotos.clear();if(editing)go('entry');return;}
+ if(action==='continue'){const l=logs.find(x=>x.id===arg);if(l){editing=null;continuing=l;removedPhotos.clear();go('entry');}return;}
+ if(action==='new'){editing=null;continuing=null;removedPhotos.clear();go('entry');return;}
+ if(action==='edit'){continuing=null;editing=logs.find(l=>l.id===arg)||null;removedPhotos.clear();if(editing)go('entry');return;}
  if(action==='delete'){busy=true;await removeJob(arg);return;}
  if(action==='remove-photo'){dirty=true;removedPhotos.add(arg);target.closest('.photo').remove();return;}
  if(action==='reset-history'){historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};render();return;}
  if(action==='report'){const [start,end]=reportPresets[arg]();reportFilters={...reportFilters,start,end};go('report');return;}
  if(action==='zoom'){zoomPhoto(target.closest('figure'));return;}
  if(action==='print'){await printReport();return;}
- if(action==='logout'){if(!mayLeaveForGood())return;dropAllDrafts();dirty=false;clearPending();if(!demo&&session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}clearSession();demo=false;logs=[];profile={};editing=null;removedPhotos.clear();historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};page='dashboard';window.history.replaceState(pageState(),'');render();return;}
+ if(action==='logout'){if(!mayLeaveForGood())return;dropAllDrafts();dirty=false;clearPending();if(!demo&&session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}clearSession();demo=false;logs=[];profile={};editing=null;continuing=null;removedPhotos.clear();historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};page='dashboard';window.history.replaceState(pageState(),'');render();return;}
  }catch(err){if(!demo&&!session)login(err.message);else tell(err.message||'Something went wrong.');}finally{busy=false;}
 });
 app.addEventListener('submit',async e=>{

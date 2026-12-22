@@ -22,6 +22,7 @@ create table public.job_logs (
   progress integer not null default 0 check (progress between 0 and 100),
   photo_paths text[] not null default '{}',
   photo_captions jsonb not null default '{}'::jsonb, -- photo path -> description
+  thread_id uuid, -- id of the first entry when this one continues an earlier job
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

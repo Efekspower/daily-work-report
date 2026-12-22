@@ -1,4 +1,4 @@
-# Daily Work Report v1.2 — GitHub Pages deployment
+# Daily Work Report v1.3 — GitHub Pages deployment
 
 This web app is configured with the dedicated Daily-Work-Report Supabase project. It does not connect to Inventory QR.
 
@@ -23,6 +23,7 @@ Set the Site URL in the project's Authentication URL configuration to the exact 
 - Unfinished entries are kept as a draft on the device until saved, discarded or signed out. Photos are not part of the draft.
 - Large photos are resized before upload, previewed, and can be added in several steps.
 - Report photos are shown whole, in rows of up to three, numbered, with an optional description (`photo_captions` column).
+- Continue adds a new entry for an unfinished job; entries are linked by `thread_id` and reports show the start and completion dates.
 - The Back button moves between pages, and saved PDFs are named by date and project.
 
 ## Releasing a change
