@@ -22,6 +22,7 @@ Set the Site URL in the project's Authentication URL configuration to the exact 
 - A weak or lost connection no longer signs you out; the app offers Retry.
 - Unfinished entries are kept as a draft on the device until saved, discarded or signed out. Photos are not part of the draft.
 - Large photos are resized before upload, previewed, and can be added in several steps.
+- Report photos are shown whole, in rows of up to three, numbered, with an optional description (`photo_captions` column).
 - The Back button moves between pages, and saved PDFs are named by date and project.
 
 ## Development

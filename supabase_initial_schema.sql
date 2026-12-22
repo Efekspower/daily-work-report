@@ -21,6 +21,7 @@ create table public.job_logs (
   status text not null default 'Pending' check (status in ('Pending','In progress','Completed','Blocked')),
   progress integer not null default 0 check (progress between 0 and 100),
   photo_paths text[] not null default '{}',
+  photo_captions jsonb not null default '{}'::jsonb, -- photo path -> description
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

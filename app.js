@@ -36,7 +36,7 @@ const labelStatus=s=>'<span class="status '+esc(s.toLowerCase().replaceAll(' ','
 const pathEncode=p=>p.split('/').map(encodeURIComponent).join('/');
 const sessionKey='dwr.session.'+base;
 const photoUrls=new Map();
-let draftId='new',entryId='',dirty=false,preparing=false,pending=[],waitingForSignal=false;
+let draftId='new',entryId='',dirty=false,preparing=false,pending=[],captions={},waitingForSignal=false;
 let session=null,demo=false,logs=[],profile={},page='dashboard',editing=null,removedPhotos=new Set(),busy=false,refreshPromise=null;
 let historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};
 let reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};
@@ -69,7 +69,7 @@ const readDraft=id=>{try{return JSON.parse(localStorage.getItem(draftPrefix()+id
 const dropDraft=id=>{try{localStorage.removeItem(draftPrefix()+id)}catch{}};
 function hasDrafts(){try{return Object.keys(localStorage).some(k=>k.startsWith(draftPrefix()))}catch{return false}}
 function dropAllDrafts(){try{const prefix=draftPrefix();for(const k of Object.keys(localStorage))if(k.startsWith(prefix))localStorage.removeItem(k)}catch{}}
-function saveDraft(form){const values=Object.fromEntries(new FormData(form));delete values.photos;try{localStorage.setItem(draftPrefix()+draftId,JSON.stringify({id:entryId,values}))}catch{}}
+function saveDraft(form){const values=Object.fromEntries(new FormData(form));delete values.photos;try{localStorage.setItem(draftPrefix()+draftId,JSON.stringify({id:entryId,values,captions}))}catch{}}
 function clearPending(){for(const p of pending)URL.revokeObjectURL(p.url);pending=[];}
 // Large phone photos are resized to 2000 px JPEG so they upload quickly and stay under the storage limit.
 async function shrinkPhoto(file){
@@ -84,21 +84,22 @@ async function shrinkPhoto(file){
  }catch{throw Error('"'+file.name+'" could not be read as a photo. Use a JPEG, PNG or WEBP image.');}finally{URL.revokeObjectURL(url);}
 }
 const keptPhotos=()=>(editing?.photo_paths||[]).filter(p=>!removedPhotos.has(p));
-function drawPending(){const out=$('#new-photos');if(!out)return;out.innerHTML=pending.map(p=>'<div class="photo"><img src="'+p.url+'" alt="'+esc(p.name)+'"><button type="button" class="icon-btn" data-action="remove-new:'+p.key+'" aria-label="Remove '+esc(p.name)+'">'+ic('close')+'</button></div>').join('');}
+const captionInput=(attr,value)=>'<input type="text" class="photo-caption" '+attr+' value="'+esc(value)+'" maxlength="100" placeholder="Photo description" aria-label="Photo description">';
+function drawPending(){const out=$('#new-photos');if(!out)return;out.innerHTML=pending.map(p=>'<div class="photo"><img src="'+p.url+'" alt="'+esc(p.name)+'"><button type="button" class="icon-btn" data-action="remove-new:'+p.key+'" aria-label="Remove '+esc(p.name)+'">'+ic('close')+'</button>'+captionInput('data-caption-new="'+p.key+'"',p.caption)+'</div>').join('');}
 async function addPhotos(input){
  const files=[...input.files],form=input.form,note=$('#photo-note');input.value='';if(!files.length)return;
  const room=6-keptPhotos().length-pending.length,problems=[];
  if(files.length>room)problems.push('Only 6 photos fit in one entry; '+(files.length-Math.max(0,room))+' not added.');
  preparing=true;input.disabled=true;note.textContent='Preparing photos…';
  try{for(const file of files.slice(0,Math.max(0,room))){
-  try{const blob=await shrinkPhoto(file);if(!form.isConnected)return;pending.push({key:uid(),name:file.name,blob,url:URL.createObjectURL(blob),path:null});dirty=true;drawPending();}catch(e){problems.push(e.message);}
+  try{const blob=await shrinkPhoto(file);if(!form.isConnected)return;pending.push({key:uid(),name:file.name,blob,url:URL.createObjectURL(blob),path:null,caption:''});dirty=true;drawPending();}catch(e){problems.push(e.message);}
  }}finally{if(form.isConnected){preparing=false;input.disabled=false;note.textContent=problems.join(' ');}}
 }
 async function getPhoto(path){if(photoUrls.has(path))return photoUrls.get(path);
  if(demo)return '';
  try{const res=await request('/storage/v1/object/sign/job-photos/'+pathEncode(path),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:300})});const signed=res?.signedURL??res?.signedUrl;if(!signed)throw Error('Photo unavailable.');const url=signed.startsWith('http')?signed:base+'/storage/v1'+signed;return url;}catch{return '';}
 }
-async function fillPhotos(){const nodes=[...document.querySelectorAll('[data-photo-path]')];await Promise.all(nodes.map(async node=>{const url=await getPhoto(node.dataset.photoPath);if(url&&node.isConnected)node.src=url;else if(node.isConnected)node.alt='Photo unavailable';}));}
+async function fillPhotos(){const nodes=[...document.querySelectorAll('[data-photo-path]')];await Promise.all(nodes.map(async node=>{const url=await getPhoto(node.dataset.photoPath);if(url&&node.isConnected){node.addEventListener('load',fitPhotos,{once:true});node.src=url;}else if(node.isConnected)node.alt='Photo unavailable';}));}
 const brand=()=>'<div class="brand"><img src="./icon.svg" alt=""><div>Daily Work Report<small>Engineering work log</small></div></div>';
 const button=(text,action,kind='secondary',icon='')=>'<button type="button" class="btn '+kind+'" data-action="'+action+'">'+(icon?ic(icon):'')+esc(text)+'</button>';
 function login(error=''){
@@ -126,12 +127,13 @@ const area=(label,name,value='',placeholder='')=>'<div class="field span2"><labe
 function filtered(f){const q=(f.q||'').trim().toLowerCase();return logs.filter(l=>(!f.start||l.job_date>=f.start)&&(!f.end||l.job_date<=f.end)&&(!f.project||l.project===f.project)&&(!f.status||l.status===f.status)&&(!f.category||l.category===f.category)&&(!q||[l.title,l.project,l.location,l.description,l.findings,l.follow_up,l.category].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at));}
 function history(){const f=historyFilters;const rows=filtered(f);
  shell(header('Job history','Search, review and update your saved daily work logs.')+'<section class="card"><form id="history-filter" class="filter"><div class="wide">'+field('Search','q',f.q,'search','placeholder="Job title, equipment, findings…"')+'</div>'+sel('Project','project',projectNames(),f.project,'All projects')+field('From','start',f.start,'date')+field('To','end',f.end,'date')+sel('Status','status',statuses,f.status,'All statuses')+sel('Category','category',categories,f.category,'All categories')+'<div class="action-group" style="align-items:end"><button class="btn primary" type="submit">Apply filters</button>'+button('Reset','reset-history')+'</div></form><div class="card-title"><h2>Job logs</h2><span class="muted">'+rows.length+' '+(rows.length===1?'record':'records')+'</span></div><div class="log-list">'+(rows.length?rows.map(logRow).join(''):empty('No matching job logs','Change the filters or add a new activity.'))+'</div></section>');}
-function photoBlock(path){return '<div class="photo" data-existing-photo="'+esc(path)+'"><img data-photo-path="'+esc(path)+'" alt="Job attachment"><button type="button" class="icon-btn" data-action="remove-photo:'+esc(path)+'" aria-label="Remove attachment">'+ic('close')+'</button></div>';}
+function photoBlock(path){return '<div class="photo" data-existing-photo="'+esc(path)+'"><img data-photo-path="'+esc(path)+'" alt="Job attachment"><button type="button" class="icon-btn" data-action="remove-photo:'+esc(path)+'" aria-label="Remove attachment">'+ic('close')+'</button>'+captionInput('data-caption-path="'+esc(path)+'"',captions[path]||'')+'</div>';}
 function entry(){
  clearPending();preparing=false;dirty=false;draftId=editing?.id||'new';
  const draft=readDraft(draftId);entryId=editing?.id||draft?.id||uid();
  // The server may have stored the entry even though the reply was lost: continue as an edit, not a duplicate.
  if(!editing&&draft)editing=logs.find(x=>x.id===draft.id)||null;
+ captions={...editing?.photo_captions,...draft?.captions};
  const l={job_date:localDay(),status:'Pending',category:'Inspection',progress:0,photo_paths:[],...editing,...draft?.values};
  shell(header(editing?'Edit job entry':'New job entry','Record the work performed and any follow-up actions.',button('Back to history','go:history','secondary'))+(draft?'<div class="notice draft-note"><span>Your unsaved draft was restored. Photos need to be added again.</span>'+button('Discard draft','discard-draft')+'</div>':'')+
  '<form id="entry-form"><section class="card form-section"><h2>Job details</h2><div class="form-grid">'+field('Work date','job_date',l.job_date,'date','required')+sel('Job category','category',categories,l.category)+
@@ -141,14 +143,29 @@ function entry(){
  '<section class="card form-section"><h2>Photo evidence</h2><div class="field"><label for="photos">Attach site photographs</label><input type="file" id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple><small>Up to 6 photos per entry. Large photos are resized automatically.</small><small id="photo-note" role="status"></small></div><div class="photo-grid" id="existing-photos">'+(l.photo_paths||[]).map(photoBlock).join('')+'</div><div class="photo-grid" id="new-photos"></div></section><div class="form-actions">'+button('Cancel','go:history')+'<button type="submit" class="btn primary">'+(editing?'Save changes':'Save job entry')+'</button></div><div id="form-error" role="alert"></div></form>');
  $('#status').addEventListener('change',()=>{if($('#status').value==='Completed')$('#progress').value=100;else if($('#status').value==='Pending')$('#progress').value=0;});
  $('#photos').addEventListener('change',e=>addPhotos(e.target));
- const form=$('#entry-form'),keep=e=>{if(e.target.id==='photos')return;dirty=true;saveDraft(form);};
+ const form=$('#entry-form'),keep=e=>{const d=e.target.dataset;if(e.target.id==='photos')return;if(d.captionPath)captions[d.captionPath]=e.target.value;if(d.captionNew){const p=pending.find(x=>x.key===d.captionNew);if(p)p.caption=e.target.value;}dirty=true;saveDraft(form);};
  form.addEventListener('input',keep);form.addEventListener('change',keep);
+}
+// Photos in a row share one height and are never cropped: each takes width in proportion to its shape (--r).
+function reportPhotos(l,number){
+ const paths=l.photo_paths||[],size=paths.length===4?2:3,rows=[];if(!paths.length)return '';
+ for(let i=0;i<paths.length;i+=size)rows.push(paths.slice(i,i+size).map((p,j)=>{const name='Photo '+number+'.'+(i+j+1),text=l.photo_captions?.[p]||'';
+  return '<figure><button type="button" class="photo-open" data-action="zoom" aria-label="Enlarge '+esc(name)+'"><img data-photo-path="'+esc(p)+'" alt="'+esc(text||name)+'"></button><figcaption><strong>'+name+'</strong> '+esc(text)+'</figcaption></figure>';}).join(''));
+ return '<div class="report-photos'+(paths.length===1?' single':'')+'"><h4>'+(paths.length===1?'Photo':'Photos')+'</h4>'+rows.map(x=>'<div class="photo-row">'+x+'</div>').join('')+'</div>';
+}
+function fitPhotos(){for(const row of document.querySelectorAll('.photo-row')){let total=0;const figures=[...row.children];for(const f of figures){const img=$('img',f),ratio=img.naturalWidth?img.naturalWidth/img.naturalHeight:.75;f.style.setProperty('--r',ratio);total+=ratio;}row.style.setProperty('--total',total);row.style.setProperty('--gaps',figures.length-1);}}
+function zoomPhoto(figure){
+ const img=$('img',figure);if(!img.naturalWidth){tell('This photo has not loaded. Check your connection.');return;}
+ const box=document.createElement('dialog');box.className='viewer';box.setAttribute('aria-label','Photo');
+ box.innerHTML='<img src="'+esc(img.src)+'" alt="'+esc(img.alt)+'"><div><p>'+$('figcaption',figure).innerHTML+'</p><button type="button" class="btn secondary">Close</button></div>';
+ box.addEventListener('click',e=>{if(e.target===box||e.target.closest('button'))box.close();});box.addEventListener('close',()=>box.remove());
+ document.body.append(box);box.showModal();
 }
 function reports(){
  const f=reportFilters, rows=filtered(f).slice().reverse(),title='Daily Work Report';
  const period=f.start===f.end&&f.start?formatDate(f.start):(f.start?formatDate(f.start):'All dates')+' – '+(f.end?formatDate(f.end):'Present');
  const actions=button('Print / Save PDF','print','primary','print');
- const reportRows=rows.map((l,i)=>'<section class="report-section"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h3>'+(i+1)+'. '+esc(l.title)+'</h3>'+labelStatus(l.status)+'</div><p class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category].filter(Boolean).join(' | '))+'</p><dl><dt>Work performed</dt><dd>'+esc(l.description||'—')+'</dd><dt>Findings</dt><dd>'+esc(l.findings||'—')+'</dd><dt>Follow-up</dt><dd>'+esc(l.follow_up||'—')+'</dd><dt>Progress</dt><dd>'+esc(l.progress)+'%</dd></dl>'+(f.includePhotos&&(l.photo_paths||[]).length?'<div class="report-photos">'+l.photo_paths.map(p=>'<img data-photo-path="'+esc(p)+'" alt="Job photograph">').join('')+'</div>':'')+'</section>').join('');
+ const reportRows=rows.map((l,i)=>'<section class="report-section"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h3>'+(i+1)+'. '+esc(l.title)+'</h3>'+labelStatus(l.status)+'</div><p class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category].filter(Boolean).join(' | '))+'</p><dl><dt>Work performed</dt><dd>'+esc(l.description||'—')+'</dd><dt>Findings</dt><dd>'+esc(l.findings||'—')+'</dd><dt>Follow-up</dt><dd>'+esc(l.follow_up||'—')+'</dd><dt>Progress</dt><dd>'+esc(l.progress)+'%</dd></dl>'+(f.includePhotos?reportPhotos(l,i+1):'')+'</section>').join('');
  shell(header('Reports','Preview a report and print or save it as an A4 PDF.',actions)+'<section class="card no-print"><div class="card-title"><h2>Report period</h2></div><div class="action-group" style="margin-bottom:14px">'+button('Today','report:daily')+button('This week','report:weekly')+button('This month','report:monthly')+'</div><form id="report-filter" class="filter">'+field('From','start',f.start,'date','required')+field('To','end',f.end,'date','required')+sel('Project','project',projectNames(),f.project,'All projects')+'<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="includePhotos" '+(f.includePhotos?'checked':'')+'> Include photos</label><button class="btn secondary" type="submit">Update preview</button></form><p class="muted">Print / Save PDF uses your phone or browser’s print dialog. Choose Save as PDF, or select a connected printer.</p></section>'+
  '<article class="report-paper" id="print-report"><header class="report-head"><div><h2>'+title+'</h2><p>'+esc(profile.company||'Engineering work log')+'</p></div><div><strong>'+esc(period)+'</strong><p>'+esc(f.project||'All projects')+'</p></div></header><div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap"><div><strong>Prepared by:</strong> '+esc(profile.full_name||session?.user?.email||'Demo user')+(profile.position?'<div>'+esc(profile.position)+'</div>':'')+'</div><div><strong>Total activities:</strong> '+rows.length+'<div><strong>Completed:</strong> '+rows.filter(l=>l.status==='Completed').length+'</div></div></div>'+(rows.length?reportRows:'<div class="empty">No activities in the selected report period.</div>')+'<footer class="report-foot">Generated '+esc(formatDate(localDay()))+' · Daily Work Report'+(demo?' · SAMPLE DATA':'')+'</footer></article>');
 }
@@ -157,7 +174,7 @@ function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=
  return ['Daily Work Report',f.start===f.end?f.start:f.start+' to '+f.end,project].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-');}
 function offline(message){waitingForSignal=true;app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
 function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class="sub" role="status">Loading your records…</p></main>';}
-function render(){document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,settings}[page]||dashboard)();}
+function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,settings}[page]||dashboard)();}
 const pageState=()=>({page,edit:page==='entry'?editing?.id||null:null});
 function go(p,replace=false){const same=p===page;page=p;dirty=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
 const mayLeaveForGood=()=>!hasDrafts()||confirm('Sign out? Your unfinished draft on this device will be deleted.');
@@ -186,6 +203,7 @@ function demoStart(){
 async function uploadPhotos(id){for(const p of pending){if(p.path)continue;const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[p.blob.type];const path=session.user.id+'/'+id+'/'+uid()+'.'+ext;await request('/storage/v1/object/job-photos/'+pathEncode(path),{method:'POST',headers:{'Content-Type':p.blob.type,'x-upsert':'false'},body:p.blob});p.path=path;}}
 async function deletePhoto(p){if(demo){const u=photoUrls.get(p);if(u)URL.revokeObjectURL(u);photoUrls.delete(p);return;}await request('/storage/v1/object/job-photos/'+pathEncode(p),{method:'DELETE'});}
 function setFormBusy(form,value){busy=value;for(const btn of form.querySelectorAll('button'))btn.disabled=value;}
+const savedCaptions=existing=>Object.fromEntries([...existing.map(p=>[p,captions[p]]),...pending.map(p=>[p.path,p.caption])].map(([p,c])=>[p,(c||'').trim()]).filter(([,c])=>c));
 async function saveEntry(form){
  if(preparing)throw Error('Photos are still being prepared. Try again in a moment.');
  const f=Object.fromEntries(new FormData(form)),existing=keptPhotos(),id=entryId;
@@ -193,11 +211,11 @@ async function saveEntry(form){
  if(!record.title)throw Error('Enter a job title.');
  saveDraft(form);
  let saved;
- if(demo){for(const p of pending){p.path='demo/'+uid();photoUrls.set(p.path,URL.createObjectURL(p.blob));}saved={...(editing||{created_at:new Date().toISOString()}),...record,photo_paths:[...existing,...pending.map(p=>p.path)]};}
+ if(demo){for(const p of pending){p.path='demo/'+uid();photoUrls.set(p.path,URL.createObjectURL(p.blob));}saved={...(editing||{created_at:new Date().toISOString()}),...record,photo_paths:[...existing,...pending.map(p=>p.path)],photo_captions:savedCaptions(existing)};}
  else{
   try{
    await uploadPhotos(id);
-   const data={...record,user_id:session.user.id,photo_paths:[...existing,...pending.map(p=>p.path)]};
+   const data={...record,user_id:session.user.id,photo_paths:[...existing,...pending.map(p=>p.path)],photo_captions:savedCaptions(existing)};
    // Fixed id + upsert: retrying after a lost reply updates the same record instead of adding a second one.
    const rows=editing?await rest('job_logs','id=eq.'+id,'PATCH',data):await rest('job_logs','on_conflict=id','POST',data,{Prefer:'resolution=merge-duplicates,return=representation'});
    if(!Array.isArray(rows))throw new ConnectionError('The reply was cut off. Press save again to make sure it is stored.');
@@ -226,7 +244,7 @@ async function removeJob(id){const l=logs.find(x=>x.id===id);if(!l||!confirm('De
 async function printReport(){
  if(!filtered(reportFilters).length){tell('There are no records to print for this period.');return;}
  const btn=$('[data-action="print"]');if(btn)btn.disabled=true;
- try{await fillPhotos();const imgs=[...$('#print-report').querySelectorAll('img')];await Promise.all(imgs.map(img=>img.decode().catch(()=>{})));if(imgs.some(img=>!img.naturalWidth)){tell('Some photos could not load. Reopen the report or exclude photos before printing.');return;}window.print();}finally{if(btn)btn.disabled=false;}
+ try{await fillPhotos();const imgs=[...$('#print-report').querySelectorAll('img')];await Promise.all(imgs.map(img=>img.decode().catch(()=>{})));if(imgs.some(img=>!img.naturalWidth)){tell('Some photos could not load. Reopen the report or exclude photos before printing.');return;}fitPhotos();window.print();}finally{if(btn)btn.disabled=false;}
 }
 app.addEventListener('click',async e=>{
  const target=e.target.closest('[data-action]');if(!target||busy)return;
@@ -243,6 +261,7 @@ app.addEventListener('click',async e=>{
  if(action==='remove-photo'){dirty=true;removedPhotos.add(arg);target.closest('.photo').remove();return;}
  if(action==='reset-history'){historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};render();return;}
  if(action==='report'){const [start,end]=reportPresets[arg]();reportFilters={...reportFilters,start,end};go('report');return;}
+ if(action==='zoom'){zoomPhoto(target.closest('figure'));return;}
  if(action==='print'){await printReport();return;}
  if(action==='logout'){if(!mayLeaveForGood())return;dropAllDrafts();dirty=false;clearPending();if(!demo&&session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}clearSession();demo=false;logs=[];profile={};editing=null;removedPhotos.clear();historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};page='dashboard';window.history.replaceState(pageState(),'');render();return;}
  }catch(err){if(!demo&&!session)login(err.message);else tell(err.message||'Something went wrong.');}finally{busy=false;}
