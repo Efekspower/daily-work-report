@@ -1,0 +1,26 @@
+# Daily Work Report v1.0 — GitHub Pages deployment
+
+This web app is configured with the dedicated Daily-Work-Report Supabase project. It does not connect to Inventory QR.
+
+## Deploy (no command line needed)
+
+1. Extract this package and upload **all extracted files** to the root of Efekspower/daily-work-report using the GitHub web interface. Do not upload the ZIP itself or a containing directory.
+2. Commit directly to main. Go to repository Settings > Pages.
+3. Under Build and deployment, select "Deploy from a branch", then "main" and "/ (root)". Click Save and wait for deployment.
+4. Open the URL displayed by GitHub Pages. Expected: https://efekspower.github.io/daily-work-report/
+
+## Create the private login before use
+
+Open https://supabase.com/dashboard/project/rryqzuajavzimmjdhdmg . The database schema and private photo bucket have already been created and checked. Do not run the schema SQL again unless setting up another empty project.
+
+Under Authentication > Users, add your own user with the email and strong password you want to use in this app. Confirm the user email in the dashboard if appropriate. Disable public signup for a personal application in Authentication settings. Do not enter or commit your password anywhere in GitHub. The publishable API key included in config.js is intended for public browser use; database RLS is what protects work logs. Never put a service-role or secret key into the frontend.
+
+Set the Site URL in the project's Authentication URL configuration to the exact deployed Pages URL. No GitHub login to the report app is required; sign in to the report app with the account you just created through Supabase.
+
+## Development
+
+The current version has no build dependencies. A4 PDF reports use the browser/mobile print dialog via Print / Save PDF. Use Save as PDF or a suitable Share/Print option.
+
+Files are placed at the repository root to simplify web upload. The SQL file is for schema reference; real data, user accounts and job photos stay inside Supabase.
+
+Live authentication, upload and phone PDF testing must be completed before entering operational/customer records.
