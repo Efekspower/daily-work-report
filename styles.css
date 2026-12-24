@@ -539,3 +539,28 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 }
 @media screen and (max-width:345px){.row-actions .btn.secondary{padding:0 7px}.row-actions .icon-btn{width:34px}}
 @media screen and (max-width:345px){.log-row .row-actions{flex-wrap:nowrap;gap:4px}}
+/* Phone balance: one 16px side line, a pill search in the header, 12px between sections, quiet menu and row buttons. */
+@media screen and (max-width:899px){
+ .shell,.shell.bound,.shell::after{border-radius:24px}
+ .appbar,.shell.bound .appbar{height:64px;padding:14px 16px 12px}
+ .search .nav-icon{left:14px;color:#ffffffbf}
+ .search input{height:38px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;padding:0 14px 0 40px;color-scheme:dark}
+ .search input::placeholder{color:#ffffffbf;opacity:1}
+ .banner{padding:0 16px}
+ .shortcuts{padding:12px 8px;margin-bottom:12px}.shortcuts button{gap:6px}.shortcuts i{width:44px;height:44px;background:var(--soft2);border-color:var(--line)}.shortcuts .nav-icon{width:22px;height:22px;margin:0}
+ .card,.form-section+.form-section,.guide+.guide{padding:16px}.card.form-section.slim{padding-left:16px;padding-right:16px}
+ .card+.card,.pair+.pair,.pair>*+*,.form-section+.form-section,.guide+.guide,form>.card+.card,.insp-hub>*+*,.stats+.card,.pair+.band+.pair{margin-top:12px!important}
+ .pagehead{padding:12px 16px;margin-bottom:12px}.notice.draft-note,.guide-index{margin-bottom:12px}
+ form>.form-actions{margin-top:12px;padding:12px 16px}.report-paper{margin-top:12px;padding:18px 16px}
+ .tabs{padding:0 4px}.toolbar,.jobs-page .toolbar,.rep-tools{padding:10px 16px}.job-count{padding:10px 16px 0}.guide-index{padding:12px 16px}
+ .job-filter .filter,.rep-filter .filter{left:16px;right:16px}
+ .jobs-page .log-list{padding-left:16px;padding-right:16px}
+ .mobile-nav button.active{background:none;color:var(--accent)}
+ .mobile-nav button{gap:2px;padding:4px 0 3px}.mobile-nav .nav-icon{box-sizing:content-box;padding:4px 14px;border-radius:99px}.mobile-nav button.active .nav-icon{background:var(--soft)}
+ .row-actions .btn,.row-actions .icon-btn{min-height:32px;height:32px;border-color:var(--line);border-radius:8px}.row-actions .btn{padding:0 11px;font-size:12px}.row-actions .icon-btn{width:34px}.row-actions .nav-icon{width:16px;height:16px}
+}
+@media screen and (max-width:345px){.jobs-page .toolbar{padding:10px 12px}.mobile-nav .nav-icon{padding:4px 10px}.row-actions .btn.secondary{padding:0 9px}}
+@media screen and (max-width:899px){
+ .shortcuts{display:flex;justify-content:space-between;padding:12px 16px}.shortcuts button{width:44px;justify-items:center}.shortcuts span{white-space:nowrap}
+ .card form>.form-actions{margin-top:16px;padding:0;background:none}
+}
