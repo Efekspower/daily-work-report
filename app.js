@@ -151,7 +151,7 @@ function topbar(bar){
 }
 function shell(content,cls='',bar=null,banner=''){
  const old=$('.main'),view=page+'|'+(inspKind||''),top=old&&app.dataset.view===view?old.scrollTop:0;
- app.innerHTML='<div class="shell'+(cls?' '+cls:'')+(banner?' has-banner':'')+'"><aside class="sidebar">'+brand()+nav()+'<div class="side-bottom"><button type="button" class="side-out" data-action="logout">'+ic('logout')+'<span>Sign out</span></button></div></aside>'+topbar(bar)+banner+'<main class="main">'+(demo?'<div class="demo-banner">Sample demo — records are temporary and are not uploaded.</div>':'')+content+'</main>'+nav(true)+'</div>';
+ app.innerHTML='<div class="shell'+(cls?' '+cls:'')+(banner?' has-banner':'')+'"><aside class="sidebar">'+brand()+nav()+'<div class="side-bottom"><button type="button" class="side-out" data-action="logout">'+ic('logout')+'<span>Sign out</span></button></div></aside><div class="top">'+topbar(bar)+banner+'</div><main class="main">'+(demo?'<div class="demo-banner">Sample demo — records are temporary and are not uploaded.</div>':'')+content+'</main>'+nav(true)+'</div>';
  app.dataset.view=view;$('.main').scrollTop=top;fillPhotos();
 }
 function empty(title='No job logs',description='Add your first job in Job history.'){return '<div class="empty">'+ic('log')+'<strong>'+esc(title)+'</strong>'+esc(description)+'</div>'}

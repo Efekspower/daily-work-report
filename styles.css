@@ -583,3 +583,10 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  .log-row .row-actions .btn.secondary:active{text-decoration:underline}.log-row .row-actions .icon-btn:active{background:var(--soft)}
 }
 @media screen and (max-width:899px) and (hover:hover){.log-row .row-actions .btn.secondary:hover{text-decoration:underline}.log-row .row-actions .icon-btn:hover{background:var(--soft)}}
+/* The header is one block. On a computer its parts stay in the page grid; on a phone search, title and numbers stay pinned together. */
+.top{display:contents}
+@media screen and (max-width:899px){
+ .top{display:block;position:sticky;top:var(--gap-top);z-index:10;background:var(--dark);border-radius:18px 18px 0 0;overflow:clip;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+ .top .appbar,.shell.bound .top .appbar{position:static;border-radius:0}.top .banner{border-bottom:0}
+}
+@media print{.top{display:none!important}}
