@@ -396,3 +396,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen and (min-width:900px) and (max-width:1050px){.jobs .c-proj,.jobs td:nth-child(4){display:none}}
 /* Side menu starts level with the white area on Home, and stays there on every page. */
 @media screen and (min-width:900px) and (min-height:560px){.sidebar .brand{margin-bottom:87px}}
+.me-link{display:flex;align-items:center;gap:10px}
+/* Short one-line rows on Me: Guide (phone) and Colour theme (last). */
+.theme-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.theme-row h2{margin:0;white-space:nowrap}
+@media screen and (max-width:899px){.card.form-section.slim{padding-top:4px;padding-bottom:4px}.slim .mini-item{border:0;min-height:40px;padding:0}.theme-row h2{font-size:12px}.theme-row .theme-pick label{padding:0 9px;gap:6px;min-height:34px;height:34px}.theme-row .theme-pick{height:auto;min-height:0}}

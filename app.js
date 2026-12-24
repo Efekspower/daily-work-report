@@ -145,7 +145,7 @@ const inMenu=()=>page!=='entry'&&page!=='inspform'&&!(page==='inspection'&&inspK
 function header(title,sub,action=''){pageTitle=title;return '<header class="pagehead'+(inMenu()?' plain':'')+(action?'':' bare')+'"><div><h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p></div>'+action+'</header>'}
 function topbar(bar){
  const searches=inMenu()&&['dashboard','history'].includes(page),listed=page==='history';
- const back=bar?.back||(page==='entry'?'go:history':page==='inspection'&&inspKind?'go:inspection':page==='guide'&&canInspect()?'go:settings':'');
+ const back=bar?.back||(page==='entry'?'go:history':page==='inspection'&&inspKind?'go:inspection':page==='guide'&&canInspect()?'go:'+guideFrom:'');
  const box='<input type="search" name="q" '+(listed?'form="history-filter" value="'+esc(historyFilters.q)+'"':'')+' placeholder="Search job ID, title, findings…" aria-label="Search jobs" enterkeyhint="search">';
  return '<header class="appbar">'+(searches?'':(back?'<button type="button" class="back" data-action="'+back+'" aria-label="Back">'+ic('back')+'</button>':'')+'<strong class="bar-title">'+esc(bar?.title||pageTitle)+'</strong>')+
  (listed?'<div class="search" role="search">'+ic('search')+box+'</div>':searches?'<form class="search phone-only" id="bar-search" role="search">'+ic('search')+box+'</form>':'')+(bar?.extra||'')+
@@ -443,7 +443,7 @@ function dashboard(){
  const month=localDay().slice(0,7);
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
  const projects=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
- const short=[['New job','new','plus'],['Today','report:daily','report'],['Month','report:monthly','print'],['Calendar','view:calendar','calendar'],canInspect()?['Inspect','go:inspection','inspect']:['Guide','go:guide','guide']];
+ const short=[['New job','new','plus'],['Today','report:daily','report'],['Month','report:monthly','print'],['Calendar','view:calendar','calendar'],['Guide','go:guide','guide']];
  const insp=canInspect()?'<section class="card"><div class="card-title"><h2>Inspections in '+esc(monthName(month))+'</h2>'+button('View all','go:inspection','secondary compact')+'</div>'+Object.entries(inspTypes).map(([kind,t])=>{const cur=inspOf(kind).find(x=>x.month===month);return '<button type="button" class="mini-item" data-action="insp-kind:'+kind+'"><strong>'+esc(t.name)+'</strong>'+(cur?inspBadge(cur):'<span class="status pending">Not done</span>')+'</button>';}).join('')+'</section>':'';
  shell(header('Home','Your daily work overview')+
  '<nav class="shortcuts" aria-label="Shortcuts">'+short.map(([text,action,icon])=>'<button type="button" data-action="'+action+'"><i>'+ic(icon)+'</i><span>'+text+'</span></button>').join('')+'</nav>'+
@@ -624,18 +624,19 @@ function guide(){
 function settings(){
  const name=profile.full_name||session?.user?.email||'Demo user',pick='<div class="seg theme-pick" role="radiogroup" aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<label class="x"><input type="radio" name="theme" value="'+id+'" data-theme-pick'+(id===theme?' checked':'')+'><span class="swatch '+id+'" aria-hidden="true"></span>'+text+'</label>').join('')+'</div>';
  shell(header('Me','Your name, colour theme and account.')+'<section class="card form-section me"><div class="me-top"><div class="avatar" aria-hidden="true">'+esc(name.charAt(0).toUpperCase())+'</div><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div></div></section>'+
- '<section class="card form-section"><h2>Colour theme</h2>'+pick+'</section>'+
- (canInspect()?'<section class="card form-section phone-only"><button type="button" class="mini-item" data-action="go:guide"><strong>Guide</strong>'+ic('arrow')+'</button></section>':'')+
+ (canInspect()?'<section class="card form-section slim phone-only"><button type="button" class="mini-item" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button></section>':'')+
  '<section class="card form-section"><h2>Report identity</h2><p class="sub">Printed at the top of your reports.</p><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section>'+
- '<section class="card form-section"><div class="form-actions start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted app-version">App version '+esc(version)+'</p>':'')+'</section>');
+ '<section class="card form-section"><div class="form-actions start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted app-version">App version '+esc(version)+'</p>':'')+'</section>'+
+ '<section class="card form-section slim theme-row"><h2>Colour theme</h2>'+pick+'</section>');
 }
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
  return ['Daily Work Report',f.start===f.end?f.start:f.start+' to '+f.end,project].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-');}
 function offline(message){waitingForSignal=true;app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
 function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class="sub" role="status">Loading your records…</p></main>';}
 function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,guide,settings,inspection,inspform}[page]||dashboard)();}
+let guideFrom='settings'; // where the phone's back arrow on Guide returns to
 const pageState=()=>({insp:page==='inspform'?inspId||'new':null,kind:page.startsWith('insp')?inspKind:null,page,edit:page==='entry'?editing?.id||null:null,cont:page==='entry'&&!editing?continuing?.id||null:null,date:page==='entry'?newDate:null});
-function go(p,replace=false){app.dataset.view='';const same=p===page&&(window.history.state?.kind||null)===(p.startsWith('insp')?inspKind:null);page=p;dirty=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
+function go(p,replace=false){app.dataset.view='';if(p==='guide'&&page!=='guide')guideFrom=page==='dashboard'?'dashboard':'settings';const same=p===page&&(window.history.state?.kind||null)===(p.startsWith('insp')?inspKind:null);page=p;dirty=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
 const mayLeaveForGood=()=>!hasDrafts()||confirm('Sign out? Your unfinished draft on this device will be deleted.');
 const mayLeave=()=>page==='inspform'?!dirty||confirm('Leave this inspection? Your changes are kept as a draft on this device, but new photos are not.'):page!=='entry'||!dirty||confirm('Leave this entry? Your text is kept as a draft, but photo changes are not.');
 // Restore the page held in browser history (Back button, reload, or signing in again).
