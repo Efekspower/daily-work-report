@@ -141,13 +141,14 @@ function nav(mobile=false){
 }
 // A page that is in the menu does not repeat its name; the heading stays for screen readers.
 const inMenu=()=>page!=='entry'&&page!=='inspform'&&!(page==='inspection'&&inspKind);
-function header(title,sub,action=''){pageTitle=title;return '<header class="pagehead'+(inMenu()?' plain':'')+(action?'':' bare')+'"><div><h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p></div>'+action+'</header>'}
+let barAction='';
+function header(title,sub,action=''){pageTitle=title;barAction='';if(inMenu()&&wide.matches&&action){barAction=action;action='';}return '<header class="pagehead'+(inMenu()?' plain':'')+(action?'':' bare')+'"><div><h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p></div>'+action+'</header>'}
 function topbar(bar){
  const searches=inMenu()&&['dashboard','history'].includes(page),listed=page==='history';
  const back=bar?.back||(page==='entry'?'go:history':page==='inspection'&&inspKind?'go:inspection':page==='guide'&&canInspect()?'go:'+guideFrom:'');
  const box='<input type="search" name="q" '+(listed?'form="history-filter" value="'+esc(historyFilters.q)+'"':'')+' placeholder="Search job ID, title, findings…" aria-label="Search jobs" enterkeyhint="search">';
  return '<header class="appbar"><span class="bar-date web-only">'+esc(longDay(localDay()))+'</span>'+(searches?'':(back?'<button type="button" class="back" data-action="'+back+'" aria-label="Back">'+ic('back')+'</button>':'')+'<strong class="bar-title">'+esc(bar?.title||pageTitle)+'</strong>')+
- (listed?'<div class="search" role="search">'+ic('search')+box+'</div>':searches?'<form class="search phone-only" id="bar-search" role="search">'+ic('search')+box+'</form>':'')+(bar?.extra||'')+'</header>';
+ (listed?'<div class="search" role="search">'+ic('search')+box+'</div>':searches?'<form class="search phone-only" id="bar-search" role="search">'+ic('search')+box+'</form>':'')+barAction+(bar?.extra||'')+'</header>';
 }
 function shell(content,cls='',bar=null,banner=''){
  const old=$('.main'),view=page+'|'+(inspKind||''),top=old&&app.dataset.view===view?old.scrollTop:0;
@@ -228,11 +229,16 @@ const generatorSections=[
 const inspTypes={
  forklift:{name:'Forklift inspection',form:'Forklift inspection form',sections:forkliftSections,machine:true,photos:5},
  generator:{name:'Generator set inspection',form:'Generator set inspection form',sections:generatorSections,machine:true,photos:6},
- warehouse:{name:'Warehouse inspection',form:'Monthly warehouse inspection checklist',sections:warehouseSections,machine:false,photos:0}
+ warehouse:{name:'Warehouse inspection',form:'Monthly warehouse inspection checklist',sections:warehouseSections,machine:false,photos:0,from:'2027-01'}
 };
 for(const t of Object.values(inspTypes))t.items=t.sections.flatMap(([,items],s)=>items.map((text,i)=>({k:(s+1)+'.'+(i+1),text,s,i})));
 const kindOf=x=>inspTypes[x?.kind]?x.kind:'warehouse';
 const inspOf=kind=>inspections.filter(x=>kindOf(x)===kind);
+// Forklift and generator are inspected after the month has ended, so the month before this one is due.
+// The warehouse is inspected during the month itself, starting with the month in 'from'.
+const inspDue=kind=>inspTypes[kind].machine?addDays(monthStart(),-1).slice(0,7):localDay().slice(0,7);
+const inspWaits=kind=>!!inspTypes[kind].from&&inspDue(kind)<inspTypes[kind].from&&!inspOf(kind).length;
+const inspNow=kind=>{const cur=inspOf(kind).find(x=>x.month===inspDue(kind));return cur?inspBadge(cur):inspWaits(kind)?'<span class="chip">Starts '+esc(monthName(inspTypes[kind].from))+'</span>':'<span class="status pending">Not done</span>';};
 const inspDraftKey=()=>'insp-'+(inspId||(inspKind==='warehouse'?'new':'new-'+inspKind));
 const inspStatuses=['Open','In progress','Closed'];
 const monthName=m=>new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-15T12:00:00Z'));
@@ -250,21 +256,21 @@ function demoInspections(){
 }
 // First page of the tab: one card for each kind of inspection.
 function inspHub(){
- const month=localDay().slice(0,7);
+ const nextFirst=formatDate(addDays(monthStart(),32).slice(0,7)+'-01');
  const cards=Object.entries(inspTypes).map(([kind,t])=>{
-  const list=inspOf(kind),cur=list.find(x=>x.month===month),last=list[0],d=inspForms[kind]?.details||{},machine=[d.brand,d.model,d.id_no].filter(Boolean).join(' ');
-  return '<section class="card insp-card"><div class="insp-card-head"><h2>'+esc(t.name)+'</h2>'+(cur?inspBadge(cur):'<span class="status pending">Not done</span>')+'</div><p class="sub">'+esc(t.machine?machine||'Machine details not set':'Whole warehouse')+'</p><dl><div><dt>'+esc(monthName(month))+'</dt><dd>'+(cur?esc(formatDate(cur.inspection_date)):'Not started')+'</dd></div><div><dt>Last saved</dt><dd>'+(last?esc(monthName(last.month)):'None yet')+'</dd></div><div><dt>Checklist</dt><dd>'+t.items.length+' items</dd></div></dl><div class="insp-card-actions">'+button(cur?'Open this month':'New inspection',cur?'insp-open:'+cur.id:'insp-new:'+kind,cur?'secondary':'primary',cur?'':'plus')+button('Past records','insp-kind:'+kind)+'</div></section>';
+  const list=inspOf(kind),due=inspDue(kind),waits=inspWaits(kind),cur=list.find(x=>x.month===due),last=list[0],d=inspForms[kind]?.details||{},machine=[d.brand,d.model,d.id_no].filter(Boolean).join(' ');
+  return '<section class="card insp-card"><div class="insp-card-head"><h2>'+esc(t.name)+'</h2>'+inspNow(kind)+'</div><p class="sub">'+esc(t.machine?machine||'Machine details not set':'Whole warehouse')+'</p><dl><div><dt>'+esc(monthName(waits?t.from:due))+'</dt><dd>'+(cur?esc(formatDate(cur.inspection_date)):'Not started')+'</dd></div><div><dt>'+(cur||waits?'Next inspection':'Due')+'</dt><dd>'+(cur||waits?'From '+esc(nextFirst):t.machine?'Now':'By the end of this month')+'</dd></div><div><dt>Checklist</dt><dd>'+t.items.length+' items</dd></div></dl><div class="insp-card-actions">'+button(cur?'Open '+monthName(due).split(' ')[0]:'New inspection',cur?'insp-open:'+cur.id:'insp-new:'+kind,cur||waits?'secondary':'primary',cur?'':'plus')+button('Past records','insp-kind:'+kind)+'</div></section>';
  }).join('');
  shell(header('Inspection','Choose an inspection.','<div class="insp-hub-top"><span class="badge-private">Private: 2 users only</span>'+button('How to use','insp-guide','secondary compact','guide')+'</div>')+'<div class="insp-hub">'+cards+'</div>');
 }
 function inspection(){
  if(!inspTypes[inspKind]){inspHub();return;}
- const kind=inspKind,t=inspTypes[kind],all=inspOf(kind),month=localDay().slice(0,7),cur=all.find(x=>x.month===month),last=all[0],openAll=all.reduce((n,x)=>n+inspOpen(x),0);
+ const kind=inspKind,t=inspTypes[kind],all=inspOf(kind),month=inspDue(kind),waits=inspWaits(kind),cur=all.find(x=>x.month===month),last=all[0],openAll=all.reduce((n,x)=>n+inspOpen(x),0);
  const rows=all.map(x=>{const c=inspCount(x.results,kind);return '<div class="insp-row"><div><strong>'+esc(monthName(x.month))+'</strong><small>Inspected '+esc(formatDate(x.inspection_date))+'</small></div><div class="insp-counts"><span>'+c.y+(t.machine?' OK':' Yes')+'</span><span>'+c.n+(t.machine?' Not OK':' No')+'</span><span>'+c.x+' N/A</span></div>'+inspBadge(x)+'<div class="row-actions">'+button('Open','insp-open:'+x.id,'secondary compact')+'</div></div>';}).join('');
  const years=[...new Set(all.map(x=>x.month.slice(0,4)))],curCount=cur?inspCount(cur.results,kind):null,curDone=curCount&&curCount.y+curCount.n+curCount.x===t.items.length;
- shell('<div class="insp-screen">'+header(t.name,'One inspection for each month.','<div class="head-actions">'+button('All inspections','go:inspection','secondary','back')+button(cur?'Open this month':'New inspection',cur?'insp-open:'+cur.id:'insp-new:'+kind,'primary',cur?'':'plus')+'</div>')+
- '<div class="stats insp-stats">'+stat('This month',cur?(curDone?'Done':'Started'):'Not done',monthName(month))+stat('Last inspection',last?esc(monthName(last.month).slice(0,3)+' '+last.month.slice(0,4)):'None',last?inspPercent(inspCount(last.results,kind)):'No inspection saved yet')+(t.machine?stat('Items not OK',last?inspOpen(last):0,'In the last inspection'):stat('Open actions',openAll,'From all months'))+'</div>'+
- '<section class="card"><div class="card-title"><h2>Past records</h2><span class="badge-private">Private: 2 users only</span></div>'+(rows?'<div class="insp-printbar"><div class="field"><label for="print-month">Month</label><select id="print-month"></select></div><div class="field"><label for="print-year">Year</label><select id="print-year">'+selectOptions(years,last.month.slice(0,4))+'</select></div>'+button('Print report','insp-print-list','primary','print')+'</div><div class="insp-list">'+rows+'</div>':empty('No inspections yet','Press New inspection to start this month.'))+'</section></div><div class="insp-sheet" id="print-insp"></div>');
+ shell('<div class="insp-screen">'+header(t.name,t.machine?'One for each month, done after the month ends.':'One for each month, done during the month.','<div class="head-actions">'+button('All inspections','go:inspection','secondary','back')+button('New inspection','insp-new:'+kind,'primary','plus')+'</div>')+
+ '<div class="stats insp-stats">'+stat(monthName(waits?t.from:month),cur?(curDone?'Done':'Started'):waits?'Not started':'Not done',cur?'Inspected '+formatDate(cur.inspection_date):waits?'First inspection':t.machine?'Due now':'Due this month')+stat('Last inspection',last?esc(monthName(last.month).slice(0,3)+' '+last.month.slice(0,4)):'None',last?inspPercent(inspCount(last.results,kind)):'No inspection saved yet')+(t.machine?stat('Items not OK',last?inspOpen(last):0,'In the last inspection'):stat('Open actions',openAll,'From all months'))+'</div>'+
+ '<section class="card"><div class="card-title"><h2>Past records</h2><span class="badge-private">Private: 2 users only</span></div>'+(rows?'<div class="insp-printbar"><div class="field"><label for="print-month">Month</label><select id="print-month"></select></div><div class="field"><label for="print-year">Year</label><select id="print-year">'+selectOptions(years,last.month.slice(0,4))+'</select></div>'+button('Print report','insp-print-list','primary','print')+'</div><div class="insp-list">'+rows+'</div>':empty('No inspections yet','Press New inspection to start.'))+'</section></div><div class="insp-sheet" id="print-insp"></div>');
  if(rows){fillPrintMonths(last.month.slice(5));$('#print-year').addEventListener('change',()=>fillPrintMonths($('#print-month').value));}
 }
 function findRow(f={},n=0){
@@ -317,7 +323,7 @@ function inspform(){
  const existing=inspections.find(x=>x.id===inspId)||null;if(existing)inspKind=kindOf(existing);
  const kind=inspKind,t=inspTypes[kind],draftKey=inspDraftKey(),draft=readDraft(draftKey),base0=inspForms[kind]?.details||{},prev=inspOf(kind)[0];
  clearInspPhotos();if(existing)inspPhotos=(existing.photo_paths||[]).map(path=>({key:uid(),path,caption:existing.photo_captions?.[path]||''}));
- const now=localDay(),rec={month:now.slice(0,7),inspection_date:now,results:{},findings:[],comments:'',prepared_by:t.machine?prev?.prepared_by||base0.prepared_by||'':profile.full_name||'',prepared_date:now,reviewed_by:t.machine?prev?.reviewed_by||base0.reviewed_by||'':'',reviewed_date:'',extra:t.machine?{prepared_position:prev?.extra?.prepared_position||base0.prepared_position||'',reviewed_position:prev?.extra?.reviewed_position||base0.reviewed_position||'',ack_by:prev?.extra?.ack_by||'',ack_position:prev?.extra?.ack_position||''}:{},...existing,...draft?.values};
+ const now=localDay(),due=inspDue(kind),rec={month:inspOf(kind).some(x=>x.month===due)?now.slice(0,7):due,inspection_date:now,results:{},findings:[],comments:'',prepared_by:t.machine?prev?.prepared_by||base0.prepared_by||'':profile.full_name||'',prepared_date:now,reviewed_by:t.machine?prev?.reviewed_by||base0.reviewed_by||'':'',reviewed_date:'',extra:t.machine?{prepared_position:prev?.extra?.prepared_position||base0.prepared_position||'',reviewed_position:prev?.extra?.reviewed_position||base0.reviewed_position||'',ack_by:prev?.extra?.ack_by||'',ack_position:prev?.extra?.ack_position||''}:{},...existing,...draft?.values};
  // A new form starts with the fixed quantities of the machine, or last month's when it has none.
  const fixedQty=Object.keys(base0.qty||{}).length?base0.qty:null,qtyOf=k=>existing||draft?rec.results?.[k]?.q||'':(fixedQty?fixedQty[k]:prev?.results?.[k]?.q)??'',ex=rec.extra||{},m=ex.machine||base0;
  const months=[...new Set([rec.month,...Array.from({length:12},(_,i)=>{let m=now.slice(0,7);for(let k=0;k<i;k++)m=addDays(m+'-01',-1).slice(0,7);return m;})])].sort().reverse();
@@ -434,14 +440,14 @@ const longDay=day=>new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric'
 function monthTabs(now){
  const month=now.slice(0,7),days=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate(),count={};
  for(const l of logs)if(l.job_date.startsWith(month))count[l.job_date]=(count[l.job_date]||0)+1;
- return '<nav class="month-tabs web-only" aria-label="Days in '+esc(monthName(month))+'" style="--days:'+days+'">'+Array.from({length:days},(_,i)=>{
+ return '<p class="month-note web-only"><strong>Jobs in '+esc(monthName(month).split(' ')[0])+'</strong> Days with a tab have jobs. Click a day to open it.</p><nav class="month-tabs web-only" aria-label="Days in '+esc(monthName(month))+'" style="--days:'+days+'">'+Array.from({length:days},(_,i)=>{
   const day=month+'-'+String(i+1).padStart(2,'0'),n=count[day]||0,tip=longDay(day)+': '+(n?n+(n===1?' job':' jobs'):'no jobs')+(day===now?' (today)':'');
   return '<button type="button" class="'+(n?'has n'+Math.min(n,4):'')+(day===now?' now':day>now?' later':'')+'" data-action="open-day:'+day+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"'+(day===now?' aria-current="date"':'')+'>'+(i+1)+'</button>';}).join('')+'</nav>';
 }
 // Dark header on Home: today, the numbers that matter (each opens its page) and the month.
 function homeBanner(){
- const now=localDay(),month=now.slice(0,7),kinds=Object.keys(inspTypes),done=kinds.filter(k=>inspOf(k).some(x=>x.month===month)).length;
- const nums=[[logs.filter(l=>l.job_date===now).length,'Today','show:today'],[logs.filter(l=>l.job_date.startsWith(month)).length,'This month','show:month'],[logs.filter(isOpen).length,'Open jobs','show:open'],...(canInspect()?[[done+'/'+kinds.length,'Inspections','go:inspection']]:[])];
+ const now=localDay(),month=now.slice(0,7);
+ const nums=[[logs.filter(l=>l.job_date===now).length,'Today','show:today'],[logs.filter(l=>l.job_date.startsWith(month)).length,'This month','show:month'],[logs.filter(isOpen).length,'Open jobs','show:open']];
  const time=lastUpdate?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kuala_Lumpur'}).format(lastUpdate):'';
  return '<section class="banner" aria-label="Today at a glance"><svg class="tri" viewBox="0 0 260 60" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="t1" d="M40 0H140L90 50Z"/><path class="t2" d="M140 0L200 60H80Z"/><path class="t1" d="M140 0H260L200 60Z"/><path class="t3" d="M260 0V60H200Z"/></svg><i class="fade" aria-hidden="true"></i><div class="banner-name">Daily Work<br>Report</div><div class="banner-day web-only"><strong>'+esc(longDay(now))+'</strong>'+(time?'<span>Last update '+esc(time)+'</span>':'')+'</div><div class="banner-side"><div class="stats">'+
  nums.map(([n,name,action])=>'<button type="button" class="stat" data-action="'+action+'"><strong>'+n+'</strong><span>'+name+'</span></button>').join('')+'</div></div>'+monthTabs(now)+'</section>';
@@ -451,7 +457,7 @@ function dashboard(){
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
  const projects=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
  const short=[['New job','new','plus'],['Today','report:daily','report'],['Month','report:monthly','print'],['Calendar','view:calendar','calendar'],['Guide','go:guide','guide']];
- const insp=canInspect()?'<section class="card"><div class="card-title"><h2>Inspections in '+esc(monthName(month))+'</h2>'+button('View all','go:inspection','secondary compact')+'</div>'+Object.entries(inspTypes).map(([kind,t])=>{const cur=inspOf(kind).find(x=>x.month===month);return '<button type="button" class="mini-item" data-action="insp-kind:'+kind+'"><strong>'+esc(t.name)+'</strong>'+(cur?inspBadge(cur):'<span class="status pending">Not done</span>')+'</button>';}).join('')+'</section>':'';
+ const insp=canInspect()?'<section class="card"><div class="card-title"><h2>Inspections</h2>'+button('View all','go:inspection','secondary compact')+'</div>'+Object.entries(inspTypes).map(([kind,t])=>'<button type="button" class="mini-item" data-action="insp-kind:'+kind+'"><span><strong>'+esc(t.name)+'</strong>'+(inspWaits(kind)?'':'<small class="mini-sub">'+esc(monthName(inspDue(kind)))+'</small>')+'</span>'+inspNow(kind)+'</button>').join('')+'</section>':'';
  shell(header('Home','Your daily work overview')+
  '<nav class="shortcuts" aria-label="Shortcuts">'+short.map(([text,action,icon])=>'<button type="button" data-action="'+action+'"><i>'+ic(icon)+'</i><span>'+text+'</span></button>').join('')+'</nav>'+
  (readDraft('new')?'<div class="notice draft-note"><span>You have an unfinished job entry.</span>'+button('Continue','new')+'</div>':'')+
@@ -513,7 +519,8 @@ function history(){
  const views='<div class="view-switch" role="group" aria-label="View">'+[['list','List'],['calendar','Calendar']].map(([id,text])=>'<button type="button" data-action="view:'+id+'" aria-pressed="'+(cal===(id==='calendar'))+'" aria-label="'+text+'" title="'+text+'">'+ic(id==='list'?'table':id)+'<span>'+text+'</span></button>').join('')+'</div>';
  const form='<details class="job-filter"'+(active?' open':'')+'><summary class="btn secondary">Filters'+(active?' ('+active+')':'')+'</summary><form id="history-filter" class="filter"><input type="hidden" name="status" value="'+esc(f.status)+'">'+sel('Project','project',projectNames(),f.project,'All projects')+sel('Category','category',categories,f.category,'All categories')+(cal?'':field('From','start',f.start,'date')+field('To','end',f.end,'date'))+'<div class="filter-actions"><button class="btn primary" type="submit">Apply filters</button>'+button('Reset','reset-history')+'</div></form></details>';
  const count=rows.length+' '+(rows.length===1?'record':'records')+(f.q?' for “'+esc(f.q)+'”':'');
- shell(header('Job history','Add, find and update your daily work logs.')+'<section class="card jobs-page">'+tabs+'<div class="toolbar"><span class="count" role="status">'+count+(f.q||f.status||active?' <button type="button" class="text-btn" data-action="reset-history">Show all</button>':'')+'</span>'+form+button('New job entry','new','primary','plus')+views+'</div>'+
+ const found=count+(f.q||f.status||active?' <button type="button" class="text-btn" data-action="reset-history">Show all</button>':'');
+ shell(header('Job history','Add, find and update your daily work logs.')+'<section class="card jobs-page"><div class="job-bar">'+tabs+'<div class="toolbar"><span class="count sr-only" role="status">'+found+'</span>'+form+button('New job entry','new','primary','plus')+views+'</div></div>'+'<p class="count job-count web-only" role="status">'+found+'</p>'+
  (cal?calendar(rows):rows.length?(wide.matches?jobTable(rows):'<div class="log-list job-list">'+rows.map(logRow).join('')+'</div>'):empty('No matching job logs','Change the filters or add a new activity.'))+'</section>');
  // Emptying the search box shows every job again.
  $('.appbar [name=q]')?.addEventListener('input',e=>{if(!e.target.value&&historyFilters.q){historyFilters={...historyFilters,q:''};render();$('.appbar [name=q]')?.focus();}});
@@ -558,10 +565,10 @@ function zoomPhoto(figure){
 function reports(){
  const f=reportFilters, rows=filtered(f).slice().reverse(),title='Daily Work Report';
  const period=f.start===f.end&&f.start?formatDate(f.start):(f.start?formatDate(f.start):'All dates')+' – '+(f.end?formatDate(f.end):'Present');
- const actions=button('Print / Save PDF','print','primary','print');
+ const preset=(text,id)=>{const [a,b]=reportPresets[id]();return '<button type="button" class="btn secondary" data-action="report:'+id+'" aria-pressed="'+(f.start===a&&f.end===b)+'">'+text+'</button>';};
  const reportRows=rows.map((l,i)=>'<section class="report-section"><div style="display:flex;justify-content:space-between;align-items:start;gap:12px"><h3>'+(i+1)+'. '+esc(l.title)+jobNo(l)+'</h3>'+labelStatus(l.status)+'</div><p class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category].filter(Boolean).join(' | '))+'</p>'+timeline(l).map(x=>'<p class="report-dates">'+esc(x)+'</p>').join('')+'<dl><dt>Work performed</dt><dd>'+esc(l.description||'—')+'</dd><dt>Findings</dt><dd>'+esc(l.findings||'—')+'</dd><dt>Follow-up</dt><dd>'+esc(l.follow_up||'—')+'</dd><dt>Progress</dt><dd>'+esc(l.progress)+'%</dd></dl>'+(f.includePhotos?reportPhotos(l,i+1):'')+'</section>').join('');
- shell(header('Reports','Preview a report and print or save it as an A4 PDF.',actions)+'<section class="card no-print"><div class="card-title"><h2>Report period</h2></div><div class="action-group" style="margin-bottom:14px">'+button('Today','report:daily')+button('This week','report:weekly')+button('This month','report:monthly')+'</div><form id="report-filter" class="filter">'+field('From','start',f.start,'date','required')+field('To','end',f.end,'date','required')+'<div class="project">'+sel('Project','project',projectNames(),f.project,'All projects')+'</div><label class="check"><input type="checkbox" name="includePhotos" '+(f.includePhotos?'checked':'')+'> Include photos</label><div class="filter-actions"><button class="btn secondary" type="submit">Update preview</button></div></form><p class="muted">Print / Save PDF uses your phone or browser’s print dialog. Choose Save as PDF, or select a connected printer.</p></section>'+
- paper('<article class="report-paper" id="print-report"><header class="report-head"><div><h2>'+title+'</h2><p>'+esc(profile.company||'Engineering work log')+'</p></div><div><strong>'+esc(period)+'</strong><p>'+esc(f.project||'All projects')+'</p></div></header><div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap"><div><strong>Prepared by:</strong> '+esc(profile.full_name||session?.user?.email||'Demo user')+(profile.position?'<div>'+esc(profile.position)+'</div>':'')+'</div><div><strong>Total activities:</strong> '+rows.length+'<div><strong>Completed:</strong> '+rows.filter(l=>l.status==='Completed').length+'</div></div></div>'+(rows.length?reportRows:'<div class="empty">No activities in the selected report period.</div>')+'<footer class="report-foot">Generated '+esc(formatDate(localDay()))+' · Daily Work Report'+(demo?' · SAMPLE DATA':'')+'</footer></article>'));
+ shell(header('Reports','Preview a report and print or save it as an A4 PDF.')+'<div class="rep"><section class="card no-print rep-panel"><div class="card-title"><h2>Report period</h2></div><div class="action-group presets">'+preset('Today','daily')+preset('This week','weekly')+preset('This month','monthly')+'</div><form id="report-filter" class="filter">'+field('From','start',f.start,'date','required')+field('To','end',f.end,'date','required')+'<div class="project">'+sel('Project','project',projectNames(),f.project,'All projects')+'</div><label class="check"><input type="checkbox" name="includePhotos" '+(f.includePhotos?'checked':'')+'> Include photos</label><div class="filter-actions"><button class="btn secondary" type="submit">Update preview</button></div></form><div class="rep-print">'+button('Print / Save PDF','print','primary','print')+'<p class="muted">In the print window, choose Save as PDF or your printer.</p></div></section><div class="rep-desk">'+
+ paper('<article class="report-paper" id="print-report"><header class="report-head"><div><h2>'+title+'</h2><p>'+esc(profile.company||'Engineering work log')+'</p></div><div><strong>'+esc(period)+'</strong><p>'+esc(f.project||'All projects')+'</p></div></header><div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap"><div><strong>Prepared by:</strong> '+esc(profile.full_name||session?.user?.email||'Demo user')+(profile.position?'<div>'+esc(profile.position)+'</div>':'')+'</div><div><strong>Total activities:</strong> '+rows.length+'<div><strong>Completed:</strong> '+rows.filter(l=>l.status==='Completed').length+'</div></div></div>'+(rows.length?reportRows:'<div class="empty">No activities in the selected report period.</div>')+'<footer class="report-foot">Generated '+esc(formatDate(localDay()))+' · Daily Work Report'+(demo?' · SAMPLE DATA':'')+'</footer></article>')+'</div></div>','reports');
 }
 // Chart at the top of the Guide: how the pages feed each other. Accounts without Inspection see the job side only.
 function guideMap(){
@@ -575,7 +582,10 @@ function guideMap(){
 // Guide for the Inspection tab, shown only to accounts that have the tab.
 function inspGuide(row,table){
  const step=(n,title,text)=>'<li><b>'+n+'</b><strong>'+title+'</strong><span>'+text+'</span></li>',tag=(text,cls)=>'<span class="status '+cls+'">'+text+'</span>';
- return '<section class="card guide" id="guide-insp"><h2>5. Inspection</h2><p>Three inspections, each done once a month: forklift, generator set and warehouse. Only approved accounts see this tab.</p>'+
+ return '<section class="card guide" id="guide-insp"><h2>5. Inspection</h2><p>Three inspections, one for each month: forklift, generator set and warehouse. Only approved accounts see this tab.</p>'+
+ '<h3>When to do it</h3>'+table(['Inspection','When','Example'],[
+  row('Forklift, generator','After the month has ended.','From 1 January, do the inspection for December.'),
+  row('Warehouse','During the month, before it ends.','In January, do the inspection for January.')])+
  '<ol class="guide-steps">'+step(1,'Start','Open Inspection and press New inspection on the card you need.')+step(2,'Answer','Choose a result for every item. Write a remark for any problem.')+step(3,'Add photos','Forklift and generator only. Type a short description under each photo.')+step(4,'Save','Press Save inspection at the end of the form.')+step(5,'Print and sign','Press Print / PDF, then sign the paper by hand.')+'</ol>'+
  '<h3>Which result to choose</h3>'+table(['Forklift, generator','Warehouse','Use it when'],[
   row('√ OK','Yes','The item is good. For a leak item, √ OK means there is no leak.'),
@@ -588,7 +598,7 @@ function inspGuide(row,table){
   row('Sign-off','Names and positions are copied from last month. Check them, then fill in the dates.'),
   row('Not finished?','Your answers stay on this device as a draft. You can also save now and open it again later.')])+
  '<h3>What the card shows</h3>'+table(['Label','Meaning'],[
-  row(tag('Not done','pending'),'Nothing is saved for this month yet.'),
+  row(tag('Not done','pending'),'The inspection that is due now is not saved yet.'),
   row(tag('5 items left','in-progress'),'Saved, but some items have no answer.'),
   row(tag('2 items not OK','in-progress'),'Finished, with problems to fix.'),
   row(tag('All OK','completed'),'Finished with no problem. The warehouse card says No open actions.')])+
@@ -599,8 +609,8 @@ function guide(){
  const row=(...cells)=>'<tr>'+cells.map((c,i)=>i?'<td>'+c+'</td>':'<th scope="row">'+c+'</th>').join('')+'</tr>';
  const table=(heads,rows)=>'<div class="table-wrap"><table class="guide-table"><thead><tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
  const names=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>a[0].localeCompare(b[0]));
- shell(header('Guide','How to fill in job entries so every report stays consistent.',canInspect()?button('Inspection guide','insp-guide','secondary','inspect'):'')+
- guideMap()+'<section class="card guide"><h2>1. Status</h2><p>Choose the status that was true at the end of that work day.</p>'+
+ shell(header('Guide','How to fill in job entries so every report stays consistent.','')+
+ '<div class="guide-page"><nav class="guide-index" aria-label="On this page"></nav><div class="guide-body">'+guideMap()+'<section class="card guide"><h2>1. Status</h2><p>Choose the status that was true at the end of that work day.</p>'+
  table(['Status','Use it when','Progress'],[
   row(labelStatus('Pending'),'The job has not started. Fill in <strong>Pending due to</strong>, e.g. schedule not confirmed.','Set to 0%'),
   row(labelStatus('In progress'),'Work has started but is not finished.','Your estimate, e.g. 50%'),
@@ -626,7 +636,8 @@ function guide(){
   row('Add a job','Tap the day, then <strong>New job entry</strong>. The date is filled in.'),
   row('Open a job','Tap its title, or the pencil in the list below.'),
   row('Arrow on a job','The job went on after that day. Green means it is completed now. Grey means it is not finished yet.'),
-  row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):''));
+  row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):'')+'</div></div>');
+ $('.guide-index').innerHTML='<strong class="web-only">On this page</strong>'+[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>'<button type="button" data-action="guide-to:'+i+'">'+esc(h.textContent.replace(/^\d+\. /,''))+'</button>').join('');
 }
 function settings(){
  const name=profile.full_name||session?.user?.email||'Demo user',pick='<div class="seg theme-pick" role="radiogroup" aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<label class="x"><input type="radio" name="theme" value="'+id+'" data-theme-pick'+(id===theme?' checked':'')+'><span class="swatch '+id+'" aria-hidden="true"></span>'+text+'</label>').join('')+'</div>';
@@ -726,6 +737,7 @@ app.addEventListener('click',async e=>{
   // Opening Job history from the menu starts fresh. Cancel or Back from a job entry keeps the search.
   if(arg==='history'&&(page!=='entry'||target.closest('.mobile-nav,.sidebar'))){historyFilters=noFilters();try{historyView=localStorage.getItem('dwr.view')==='calendar'?'calendar':'list';}catch{}}
   go(arg);}return;}
+ if(action==='guide-to'){document.querySelectorAll('.guide-body>.guide')[+arg]?.scrollIntoView({block:'start'});return;}
  if(action==='insp-guide'){if(page!=='guide')go('guide');$('#guide-insp')?.scrollIntoView({block:'start'});return;}
  if(action==='insp-kind'){if(mayLeave()){inspKind=arg;inspId=null;go('inspection');}return;}
  if(action==='retry'){await start();return;}
@@ -763,6 +775,7 @@ document.addEventListener('change',e=>{if(e.target.matches?.('[data-theme-pick]'
 document.addEventListener('keydown',e=>{
  if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.photo img')){e.preventDefault();e.target.click();}
 });
+// Only Job history: printing also changes the width, and drawing Inspection again would empty the sheet being printed.
 wide.addEventListener('change',()=>{if(page==='history'&&(demo||session))render();});
 app.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;const form=e.target;if(!(form instanceof HTMLFormElement))return;

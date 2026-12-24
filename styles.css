@@ -383,7 +383,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  .jobs .job-sub{flex-wrap:nowrap}.jobs .job-sub .log-link{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:none}
 }
 @media screen and (max-width:899px){
- .toolbar .count{width:auto;flex:1;order:0}.view-switch{order:1}.toolbar::after{content:"";order:1;width:100%;height:0}.job-filter{order:2}.toolbar>.btn.primary{order:3;flex:1}
+ .jobs-page .toolbar{flex-wrap:nowrap;padding:8px 12px;--h:36px;position:relative}.toolbar .btn{height:36px;min-height:0}.toolbar>.btn.primary{flex:1;white-space:nowrap}.view-switch{margin:0;flex:none}.view-switch button{width:40px;padding:0;justify-content:center}.view-switch button span{display:none}
 }
 @media screen and (max-width:345px){.banner .stats{gap:7px}.toolbar>.btn.primary{padding:0 9px}.btn{padding:0 10px}}
 @media screen and (max-width:345px){.shell.bound .ring{display:none}.shell.bound .pill{padding:5px 8px}}
@@ -419,3 +419,47 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 }
 @media screen and (min-width:900px) and (max-width:1050px){.banner-day strong{font-size:18px}.banner .stat{padding:0 14px}.month-tabs{gap:2px}}
 :root{--mark:#F2B544}
+
+/* Reports: settings on the left, the paper on a desk beside it. Guide: list of sections on the left. */
+.presets{margin-bottom:14px}.presets [aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
+.rep-print{display:grid;gap:8px}.rep-print .muted{font-size:var(--small)}
+.mini-sub{display:block;font-weight:400;font-size:var(--small)}
+.guide-index button{border:0;background:none;color:var(--ink);text-align:left}
+.guide-body>.guide{scroll-margin-top:22px}
+@media screen and (min-width:900px){
+ .appbar .insp-hub-top{display:flex;align-items:center;gap:12px;margin:0}.appbar .btn.secondary{background:#ffffff1f;border-color:#ffffff40;color:#fff}.appbar .btn.secondary:hover{background:#ffffff38}
+ .reports .main{padding:0}
+ .rep{display:grid;grid-template-columns:304px minmax(0,1fr);min-height:100%}
+ .rep-panel{align-self:start;position:sticky;top:0;padding:22px 24px 24px 32px!important}
+ .rep-panel .presets{display:grid;grid-template-columns:auto auto auto;gap:6px}.rep-panel .presets .btn{padding:0 6px;font-size:13px;white-space:nowrap}
+ .rep-panel .filter{grid-template-columns:minmax(0,1fr)!important;gap:14px;padding:0}.rep-panel .filter>*{grid-column:1/-1;width:auto}.rep-panel .filter-actions .btn{width:100%}
+ .rep-print{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}.rep-print .btn{width:100%}
+ .rep-desk{background:var(--page);border-left:1px solid var(--line);padding:28px 32px 48px;min-width:0}
+ .rep-desk .report-paper{margin:0 auto;box-shadow:0 1px 2px #0000001a,0 8px 24px #0000001a}
+ .guide-page{display:grid;grid-template-columns:200px minmax(0,1080px);gap:0 40px;align-items:start}
+ .guide-index{position:sticky;top:0;display:grid;gap:2px}.guide-index strong{font-size:12px;color:var(--muted);padding:0 12px 6px}
+ .guide-index button{border-left:2px solid var(--line);padding:8px 12px;font-size:14px;line-height:1.35}.guide-index button:hover{border-left-color:var(--accent);background:var(--soft2)}
+}
+@media screen and (min-width:900px) and (max-width:1099px){
+ .rep{grid-template-columns:264px minmax(0,1fr)}.rep-panel{padding:22px 16px 24px 20px!important}.rep-desk{padding:20px 16px 40px}.rep-desk .report-paper{padding:28px 24px}
+ .guide-page{grid-template-columns:150px minmax(0,1fr);gap:0 24px}
+}
+@media screen and (max-width:899px){
+ .rep-print{margin-top:12px}.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.presets .btn{padding:0 4px}
+ .guide-index{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;background:var(--card);padding:10px 12px;margin-bottom:8px}.guide-index::-webkit-scrollbar{display:none}
+ .guide-index button{flex:none;height:36px;border:1px solid var(--box);border-radius:18px;padding:0 14px;font-size:12px}
+ .guide-body>.guide{scroll-margin-top:68px}
+}
+@media print{.rep,.rep-desk{display:block!important;padding:0!important;margin:0!important;background:none!important;border:0!important}}
+
+/* Job history on a computer: status tabs and buttons share one row, and wrap to two when there is no room. */
+@media screen and (min-width:900px){
+ .job-bar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;border-bottom:1px solid var(--line);position:sticky;top:-22px;z-index:6;background:var(--card);min-height:58px;padding-top:9px;margin-top:-9px}
+ .job-count{text-align:right;color:var(--muted);margin:10px 0}
+ .jobs th{top:36px}
+ .job-bar .tabs{border:0;margin:0 0 -1px;flex:none}.job-bar .tabs button{height:48px}
+ .job-bar .toolbar{margin:0;padding:0 0 9px;flex:none;margin-left:auto;flex-wrap:nowrap}
+}
+@media screen and (min-width:900px) and (max-width:1130px){.job-bar{gap:6px 12px}.job-bar .tabs button{padding:0 8px}}
+@media screen and (min-width:900px) and (max-width:1060px){.jobs th{top:-22px}.job-bar{position:static}}
+@media screen and (min-width:900px){.banner{grid-template-rows:auto minmax(0,1fr) auto;padding-top:16px}.month-note{grid-column:1/-1;align-self:end;margin:0 0 8px;font-size:12px;line-height:1.3;color:#ffffffc9}.month-note strong{color:#fff;margin-right:6px}.month-tabs .n3,.month-tabs .n4{height:36px}}
