@@ -1,4 +1,4 @@
-# Daily Work Report v1.13 — GitHub Pages deployment
+# Daily Work Report v1.14 — GitHub Pages deployment
 
 This web app is configured with the dedicated Daily-Work-Report Supabase project. It does not connect to Inventory QR.
 
