@@ -508,3 +508,6 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  .sidebar .brand small,.banner-day span,.banner .stat span{font-size:12px;line-height:16px;font-weight:400;color:#ffffffc9}
  .banner .stat strong{line-height:22px}.banner-day,.banner .stat{gap:0}
 }
+/* The date sets the size (20 and 13); the app name follows it, so the side menu is a little wider. */
+@media screen and (min-width:900px){.sidebar .brand,.banner-day strong{font-size:16px;line-height:24px}.sidebar .brand small,.banner-day span,.banner .stat span{font-size:13px;line-height:17px}.banner .stat strong{line-height:24px}.sidebar .brand{white-space:nowrap}}
+@media screen and (min-width:1131px){.sidebar .brand,.banner-day strong{font-size:20px}.shell,.shell.has-banner{grid-template-columns:252px minmax(0,1fr)}}
