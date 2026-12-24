@@ -215,9 +215,11 @@ function inspection(){
  if(!inspTypes[inspKind]){inspHub();return;}
  const kind=inspKind,t=inspTypes[kind],all=inspOf(kind),month=localDay().slice(0,7),cur=all.find(x=>x.month===month),last=all[0],openAll=all.reduce((n,x)=>n+inspOpen(x),0);
  const rows=all.map(x=>{const c=inspCount(x.results,kind);return '<div class="insp-row"><div><strong>'+esc(monthName(x.month))+'</strong><small>Inspected '+esc(formatDate(x.inspection_date))+'</small></div><div class="insp-counts"><span>'+c.y+(t.machine?' OK':' Yes')+'</span><span>'+c.n+(t.machine?' Not OK':' No')+'</span><span>'+c.x+' N/A</span></div>'+inspBadge(x)+'<div class="row-actions">'+button('Open','insp-open:'+x.id,'secondary compact')+'</div></div>';}).join('');
- shell(header(t.name,'One inspection for each month.','<div class="head-actions">'+button('All inspections','go:inspection','secondary','back')+button(cur?'Open this month':'New inspection',cur?'insp-open:'+cur.id:'insp-new:'+kind,'primary',cur?'':'plus')+'</div>')+
- '<div class="stats insp-stats">'+stat('This month',cur?'Started':'Not done',monthName(month))+stat('Last inspection',last?esc(monthName(last.month).slice(0,3)+' '+last.month.slice(0,4)):'None',last?inspPercent(inspCount(last.results,kind)):'No inspection saved yet')+(t.machine?stat('Items not OK',last?inspOpen(last):0,'In the last inspection'):stat('Open actions',openAll,'From all months'))+'</div>'+
- '<section class="card"><div class="card-title"><h2>Past records</h2><span class="badge-private">Private: 2 users only</span></div>'+(rows?'<div class="insp-list">'+rows+'</div>':empty('No inspections yet','Press New inspection to start this month.'))+'</section>');
+ const years=[...new Set(all.map(x=>x.month.slice(0,4)))],curCount=cur?inspCount(cur.results,kind):null,curDone=curCount&&curCount.y+curCount.n+curCount.x===t.items.length;
+ shell('<div class="insp-screen">'+header(t.name,'One inspection for each month.','<div class="head-actions">'+button('All inspections','go:inspection','secondary','back')+button(cur?'Open this month':'New inspection',cur?'insp-open:'+cur.id:'insp-new:'+kind,'primary',cur?'':'plus')+'</div>')+
+ '<div class="stats insp-stats">'+stat('This month',cur?(curDone?'Done':'Started'):'Not done',monthName(month))+stat('Last inspection',last?esc(monthName(last.month).slice(0,3)+' '+last.month.slice(0,4)):'None',last?inspPercent(inspCount(last.results,kind)):'No inspection saved yet')+(t.machine?stat('Items not OK',last?inspOpen(last):0,'In the last inspection'):stat('Open actions',openAll,'From all months'))+'</div>'+
+ '<section class="card"><div class="card-title"><h2>Past records</h2><span class="badge-private">Private: 2 users only</span></div>'+(rows?'<div class="insp-printbar"><div class="field"><label for="print-month">Month</label><select id="print-month"></select></div><div class="field"><label for="print-year">Year</label><select id="print-year">'+selectOptions(years,last.month.slice(0,4))+'</select></div>'+button('Print report','insp-print-list','primary','print')+'</div><div class="insp-list">'+rows+'</div>':empty('No inspections yet','Press New inspection to start this month.'))+'</section></div><div class="insp-sheet" id="print-insp"></div>');
+ if(rows){fillPrintMonths(last.month.slice(5));$('#print-year').addEventListener('change',()=>fillPrintMonths($('#print-month').value));}
 }
 function findRow(f={},n=0){
  const cell=(label,name,val,type='text')=>'<td data-l="'+label+'"><input type="'+type+'" data-f="'+name+'" value="'+esc(val||'')+'" aria-label="'+label+'" maxlength="300"></td>';
@@ -291,36 +293,53 @@ function inspform(){
  draftId=draftKey;
 }
 // Printable page in the layout of the machine inspection form: the checklist, then the photo page.
-async function machinePrint(){
- const form=$('#insp-form'),t=inspTypes[inspKind],d=inspCollect(form),x=d.extra,m=x.machine||{},logo=inspForms[inspKind]?.logo,up=v=>esc(v).toUpperCase().replace(/&AMP;/g,'&amp;');
+function machineSheet(kind,d,pics){
+ const t=inspTypes[kind],x=d.extra||{},m=x.machine||{},logo=inspForms[kind]?.logo,up=v=>esc(v).toUpperCase().replace(/&AMP;/g,'&amp;');
  const head='<table class="mf mf-head"><tr><td class="lg">'+(logo?'<img src="data:image/png;base64,'+esc(logo)+'" alt="">':'<strong>'+esc(profile.company||'')+'</strong>')+'</td><td class="tt">'+up(t.form)+'</td></tr></table>',foot='<div class="mf-foot"><span>'+esc(m.doc_no||'')+'</span><span>'+esc(m.rev||'')+'</span><span></span></div>';
  const mark={y:'√',n:'X',x:'NA'},cols='<colgroup><col style="width:6%"><col style="width:39%"><col style="width:8%"><col style="width:13%"><col style="width:34%"></colgroup>';
  const body=t.sections.map(([title,items],s)=>'<tr class="sec"><td colspan="5">'+up(title)+'</td></tr>'+items.map((text,i)=>{const r=d.results[(s+1)+'.'+(i+1)]||{};return '<tr><td class="c">'+(i+1)+'.</td><td>'+esc(text)+'</td><td class="c">'+esc(r.q||'')+'</td><td class="c'+(r.r==='n'?' bad':'')+'"><b>'+(mark[r.r]||'')+'</b></td><td>'+esc(r.n||'')+'</td></tr>';}).join('')).join('');
  const [month,year]=monthName(d.month).split(' '),day=v=>v?esc(v.split('-').reverse().join('/')):'';
  const sign=(a,b,c)=>'<td>'+a+'</td><td>'+b+'</td>';
- const photos=inspPhotos.map(p=>({src:p.url,path:p.path,caption:p.caption}));while(photos.length<t.photos)photos.push({});
+ const photos=pics.map(p=>({src:p.url,path:p.path,caption:p.caption}));while(photos.length<t.photos)photos.push({});
  const cell=(p,span='')=>'<td'+span+'><div class="ph">'+(p.src||p.path?'<img '+(p.src?'src="'+p.src+'"':'data-photo-path="'+esc(p.path)+'"')+' alt="">':'')+'</div><div class="cap">'+esc(p.caption||'')+'</div></td>';
  let grid='';for(let i=0;i<photos.length;i+=2)grid+='<tr>'+(photos[i+1]?cell(photos[i])+cell(photos[i+1]):cell(photos[i],' colspan="2"'))+'</tr>';
- $('#print-insp').innerHTML='<div class="mf-page">'+head+'<table class="mf mf-info"><tr><th>BRAND</th><td>'+esc(m.brand||'')+'</td><th>MODEL</th><td>'+esc(m.model||'')+'</td></tr><tr><th>'+up(m.id_label||'Number')+'</th><td>'+esc(m.id_no||'')+'</td><th>LOCATION</th><td>'+esc(m.location||'')+'</td></tr><tr><th>REPORT MONTH</th><td class="hl">'+esc(month)+'</td><th>YEAR</th><td class="hl">'+esc(year)+'</td></tr></table>'+
+ return '<div class="mf-page">'+head+'<table class="mf mf-info"><tr><th>BRAND</th><td>'+esc(m.brand||'')+'</td><th>MODEL</th><td>'+esc(m.model||'')+'</td></tr><tr><th>'+up(m.id_label||'Number')+'</th><td>'+esc(m.id_no||'')+'</td><th>LOCATION</th><td>'+esc(m.location||'')+'</td></tr><tr><th>REPORT MONTH</th><td class="hl">'+esc(month)+'</td><th>YEAR</th><td class="hl">'+esc(year)+'</td></tr></table>'+
  '<table class="mf mf-items">'+cols+'<thead><tr><th>NO</th><th>CONTENT</th><th>QTY</th><th>RESULT<br>(√ / X / NA)</th><th>REMARK</th></tr></thead><tbody>'+body+'<tr class="sec"><td colspan="5">OTHER OBSERVATION:</td></tr><tr><td colspan="5" class="obs">'+esc(d.comments)+'</td></tr></tbody></table>'+
  '<table class="mf mf-sign"><tr><td colspan="2" class="c"><i>Inspected by,</i></td><td colspan="2" class="c"><i>Verified by,</i></td><td colspan="2" class="c"><i>Acknowledge by,</i></td></tr><tr class="sg"><td colspan="2"></td><td colspan="2"></td><td colspan="2"></td></tr><tr>'+sign('Name:',esc(d.prepared_by))+sign('Name:',esc(d.reviewed_by))+sign('Name:',esc(x.ack_by))+'</tr><tr>'+sign('Position:',esc(x.prepared_position))+sign('Position:',esc(x.reviewed_position))+sign('Position:',esc(x.ack_position))+'</tr><tr>'+sign('Date:',day(d.prepared_date))+sign('Date:',day(d.reviewed_date))+sign('Date:',day(x.ack_date))+'</tr></table>'+foot+'</div>'+
  '<div class="mf-page">'+head+'<h2>PICTORIAL REPORT</h2><table class="mf mf-photos">'+grid+'</table>'+foot+'</div>';
- await fillPhotos();const imgs=[...$('#print-insp').querySelectorAll('img')];await Promise.all(imgs.map(i=>i.decode().catch(()=>{})));
- if(imgs.some(i=>!i.naturalWidth)){tell('Some photos could not load. Check your signal and press Print again.');return;}
- document.title=t.name+' '+d.month;window.print();setTimeout(()=>{document.title='Daily Work Report'},500);
 }
 // Printable page: built from what is on the screen now, so unsaved changes print too.
-function inspPrint(){
- if(inspTypes[inspKind].machine)return machinePrint();
- const form=$('#insp-form'),d=inspCollect(form),c=inspCount(d.results,inspKind),mark=(r,v)=>r===v?'&#9746;':'&#9744;';
+function warehouseSheet(d){
+ const c=inspCount(d.results,'warehouse'),mark=(r,v)=>r===v?'&#9746;':'&#9744;';
  const sec=warehouseSections.map(([title,items],s)=>'<h3>'+(s+1)+'. '+esc(title)+'</h3><table class="ps"><colgroup><col style="width:6%"><col style="width:44%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:29%"></colgroup><thead><tr><th>No.</th><th>Inspection items</th><th>Yes</th><th>No</th><th>N/A</th><th>Remarks</th></tr></thead><tbody>'+items.map((t,i)=>{const k=(s+1)+'.'+(i+1),r=d.results[k]||{};return '<tr><td>'+(i+1)+'</td><td>'+esc(t)+'</td><td class="c">'+mark(r.r,'y')+'</td><td class="c">'+mark(r.r,'n')+'</td><td class="c">'+mark(r.r,'x')+'</td><td>'+esc(r.n||'')+'</td></tr>';}).join('')+'</tbody></table>').join('');
  const rowsF=(d.findings.length?d.findings:[{},{},{}]).map((f,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(f.finding||'')+'</td><td>'+esc(f.action||'')+'</td><td>'+esc(f.person||'')+'</td><td>'+(f.date?esc(formatDate(f.date)):'')+'</td><td>'+esc(f.status||'')+'</td></tr>').join('');
  const open=d.findings.filter(f=>f.status!=='Closed'&&f.finding).length;
- $('#print-insp').innerHTML='<h1>Monthly warehouse inspection checklist</h1><table class="ps meta"><tr><th>Month:</th><td>'+esc(monthName(d.month))+'</td></tr><tr><th>Inspection date:</th><td>'+esc(formatDate(d.inspection_date))+'</td></tr></table>'+sec+
+ return '<h1>Monthly warehouse inspection checklist</h1><table class="ps meta"><tr><th>Month:</th><td>'+esc(monthName(d.month))+'</td></tr><tr><th>Inspection date:</th><td>'+esc(formatDate(d.inspection_date))+'</td></tr></table>'+sec+
  '<h3>6. Inspection findings and corrective actions</h3><table class="ps"><colgroup><col style="width:6%"><col style="width:28%"><col style="width:28%"><col style="width:15%"><col style="width:13%"><col style="width:10%"></colgroup><thead><tr><th>No.</th><th>Findings / issues identified</th><th>Required corrective action</th><th>Person responsible</th><th>Target completion date</th><th>Status</th></tr></thead><tbody>'+rowsF+'</tbody></table>'+
  '<h3>7. Inspection summary</h3><table class="ps meta"><tr><th>Total items checked</th><td>'+inspTypes.warehouse.items.length+'</td></tr><tr><th>Satisfactory</th><td>'+c.y+'</td></tr><tr><th>Unsatisfactory</th><td>'+c.n+'</td></tr><tr><th>Not applicable</th><td>'+c.x+'</td></tr><tr><th>Outstanding corrective actions</th><td>'+open+'</td></tr></table>'+
  '<p class="pc"><strong>Remarks / comments:</strong> '+esc(d.comments)+'</p><h3>Inspection acknowledgement</h3><table class="ps sign"><thead><tr><th>Prepared / inspected by</th><th>Reviewed / verified by</th></tr></thead><tbody><tr><td>Name: '+esc(d.prepared_by)+'</td><td>Name: '+esc(d.reviewed_by)+'</td></tr><tr><td class="sg">Signature:</td><td class="sg">Signature:</td></tr><tr><td>Date: '+(d.prepared_date?esc(formatDate(d.prepared_date)):'')+'</td><td>Date: '+(d.reviewed_date?esc(formatDate(d.reviewed_date)):'')+'</td></tr></tbody></table>';
- document.title='Inspection '+d.month;window.print();setTimeout(()=>{document.title='Daily Work Report'},500);
+}
+const recordSheet=x=>inspTypes[kindOf(x)].machine?machineSheet(kindOf(x),x,(x.photo_paths||[]).map(path=>({path,caption:x.photo_captions?.[path]||''}))):warehouseSheet({...x,findings:x.findings||[]});
+async function printSheets(sheets,title){
+ const out=$('#print-insp');out.innerHTML=sheets.map(h=>'<div class="insp-one">'+h+'</div>').join('');
+ await fillPhotos();const imgs=[...out.querySelectorAll('img')];await Promise.all(imgs.map(i=>i.decode().catch(()=>{})));
+ if(imgs.some(i=>!i.naturalWidth)){tell('Some photos could not load. Check your signal and press Print again.');return;}
+ document.title=title;window.print();setTimeout(()=>{document.title='Daily Work Report'},500);
+}
+function inspPrint(){
+ const t=inspTypes[inspKind],d=inspCollect($('#insp-form'));
+ return printSheets([t.machine?machineSheet(inspKind,d,inspPhotos):warehouseSheet(d)],t.name+' '+d.month);
+}
+// Print from the list: one saved month, or every saved month of a year in order.
+function inspPicked(){const y=$('#print-year')?.value,m=$('#print-month')?.value;return inspOf(inspKind).filter(x=>m==='all'?x.month.startsWith(y+'-'):x.month===y+'-'+m).sort((a,b)=>a.month.localeCompare(b.month));}
+function fillPrintMonths(want){
+ const y=$('#print-year').value,saved=inspOf(inspKind).filter(x=>x.month.startsWith(y+'-')).map(x=>x.month.slice(5)),pick=want==='all'||saved.includes(want)?want:saved[0];
+ $('#print-month').innerHTML='<option value="all">All saved months ('+saved.length+')</option>'+Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')).map(m=>'<option value="'+m+'"'+(saved.includes(m)?'':' disabled')+(m===pick?' selected':'')+'>'+monthName('2026-'+m).split(' ')[0]+(saved.includes(m)?'':' (none)')+'</option>').join('');
+ if(pick==='all')$('#print-month').value='all';
+}
+async function inspPrintPicked(){
+ const list=inspPicked();if(!list.length){tell('There is no saved inspection for that month.');return;}
+ const y=$('#print-year').value,name=inspTypes[inspKind].name;await printSheets(list.map(recordSheet),name+' '+($('#print-month').value==='all'?y:list[0].month));
 }
 // The database keeps a job entry for each inspection, so job history is read again after a change.
 async function reloadJobs(){if(demo)return;try{const all=await fetchJobs();logs=all;}catch{}}
@@ -487,7 +506,7 @@ function guide(){
   row('See a day','Tap the day. Its jobs appear below the calendar.'),
   row('Add a job','Tap the day, then <strong>New job entry</strong>. The date is filled in.'),
   row('Open a job','Tap its title, or the pencil in the list below.'),
-  row('Striped job','The job was on hold that day, so no work was done on it.')])+(canInspect()?'<section class="card guide"><h2>5. Inspection</h2><p>Three monthly inspections: forklift, generator set and warehouse. Only approved accounts see this tab. Each saved inspection is also added to Job history.</p>'+table(['To do this','How'],[row('Start the month','Open <strong>Inspection</strong>, find the card you need, then <strong>New inspection</strong>. Each one is done once a month.'),row('Tick the items','Choose <strong>Yes</strong>, <strong>No</strong> or <strong>N/A</strong> for every item. The forklift and generator forms use <strong>√ OK</strong>, <strong>X Not OK</strong> and <strong>N/A</strong>.'),row('Record a problem','Forklift and generator: write it in Remarks and add a photo. Warehouse: add it under <strong>Findings and corrective actions</strong>, with who will fix it and by when. Set it to Closed when it is done.'),row('Print','Press <strong>Print / PDF</strong>. The page looks like your paper form, ready for signatures.')])+'</section>':'')+'');
+  row('Striped job','The job was on hold that day, so no work was done on it.')])+(canInspect()?'<section class="card guide"><h2>5. Inspection</h2><p>Three monthly inspections: forklift, generator set and warehouse. Only approved accounts see this tab. Each saved inspection is also added to Job history.</p>'+table(['To do this','How'],[row('Start the month','Open <strong>Inspection</strong>, find the card you need, then <strong>New inspection</strong>. Each one is done once a month.'),row('Tick the items','Choose <strong>Yes</strong>, <strong>No</strong> or <strong>N/A</strong> for every item. The forklift and generator forms use <strong>√ OK</strong>, <strong>X Not OK</strong> and <strong>N/A</strong>.'),row('Record a problem','Forklift and generator: write it in Remarks and add a photo. Warehouse: add it under <strong>Findings and corrective actions</strong>, with who will fix it and by when. Set it to Closed when it is done.'),row('Print','In the inspection list, choose the month and year, then press <strong>Print report</strong>. Choose All saved months to print the whole year. Inside a form, press <strong>Print / PDF</strong>. The page looks like your paper form, ready for signatures.')])+'</section>':'')+'');
 }
 function settings(){shell(header('Settings','Manage your report identity and account.')+'<section class="card"><div class="card-title"><h2>Report identity</h2></div><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section><section class="card" style="margin-top:16px"><h2>Account</h2><p class="sub">'+esc(session?.user?.email||'Local sample demo')+'</p><div class="form-actions" style="justify-content:flex-start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted" style="margin-top:14px">App version '+esc(version)+'</p>':'')+'</section>');}
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
@@ -590,6 +609,7 @@ app.addEventListener('click',async e=>{
  if(action==='insp-open'){inspId=arg;go('inspform');return;}
  if(action==='insp-add'){addFinding();return;}
  if(action==='insp-rm'){target.closest('.find-row').remove();numberFindings();inspRecalc();dirty=true;return;}
+ if(action==='insp-print-list'){target.disabled=true;try{await inspPrintPicked();}finally{target.disabled=false;}return;}
  if(action==='insp-print'){await inspPrint();return;}
  if(action==='insp-photo-rm'){const p=inspPhotos.find(x=>x.key===arg);if(p){if(p.url)URL.revokeObjectURL(p.url);if(p.path)inspGone.push(p.path);inspPhotos=inspPhotos.filter(x=>x!==p);dirty=true;drawInspPhotos();}return;}
  if(action==='insp-del'){busy=true;await removeInspection(arg);return;}
