@@ -1,5 +1,5 @@
 // Only the public app shell is cached. Never cache authentication, logs or photos.
-const CACHE="dwr-shell-v19";
+const CACHE="dwr-shell-v20";
 const FILES=["./","./index.html","./styles.css","./app.js","./config.js","./quotes.js","./manifest.webmanifest","./icon.svg","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("dwr-shell-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
