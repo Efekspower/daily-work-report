@@ -451,7 +451,7 @@ function dashboard(){
  const month=localDay().slice(0,7);
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
  const projects=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
- const short=[['New job','new','plus'],['Calendar','view:calendar','calendar'],['Guide','go:guide','guide']];
+ const short=[['New job','new','plus'],['Today','report:daily','report'],['Month','report:monthly','print'],['Calendar','view:calendar','calendar'],['Guide','go:guide','guide']];
  const insp=canInspect()?'<section class="card"><div class="card-title"><h2>Inspections</h2></div>'+Object.entries(inspTypes).map(([kind,t])=>'<button type="button" class="mini-item" data-action="insp-kind:'+kind+'"><span><strong>'+esc(t.name)+'</strong>'+(inspWaits(kind)?'':'<small class="mini-sub">'+esc(monthName(inspDue(kind)))+'</small>')+'</span>'+inspNow(kind)+'</button>').join('')+'</section>':'';
  shell(header('Home','Your daily work overview')+
  '<nav class="shortcuts" aria-label="Shortcuts">'+short.map(([text,action,icon])=>'<button type="button" data-action="'+action+'"><i>'+ic(icon)+'</i><span>'+text+'</span></button>').join('')+'</nav>'+
