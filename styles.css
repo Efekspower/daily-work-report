@@ -134,3 +134,25 @@
 .insp-printbar{display:grid;grid-template-columns:minmax(0,230px) minmax(0,120px) auto;gap:12px;align-items:end;justify-content:start;padding:4px 0 18px}
 @media(max-width:700px){.insp-printbar{grid-template-columns:minmax(0,1fr) 104px}.insp-printbar .btn{grid-column:1/-1}}
 @media print{.insp-one+.insp-one{break-before:page}}
+
+/* Printed pages carry their own margins (see paper() in app.js), which keeps the browser's date and web address off the paper. */
+@media screen{.pg,.pg>tbody,.pg>tbody>tr,.pg>tbody>tr>td{display:block;width:100%;padding:0}.pg>thead,.pg>tfoot{display:none}}
+@media print{
+ @page{size:A4;margin:0}
+ .pg{width:100%;border-collapse:collapse;table-layout:fixed}
+ .pg>thead>tr>td,.pg>tfoot>tr>td{height:13mm;padding:0;border:0}
+ .pg>tbody>tr>td{padding:0 13mm;border:0;vertical-align:top}
+ .pg+.pg{break-before:page}
+ .mf-page{break-after:auto}
+}
+
+/* Column titles above the checklist, and the count of answered items below it. */
+.insp-cols{display:grid;gap:14px;align-items:center;padding:8px 0;border-top:1px solid #e6ecea;color:var(--muted);font-size:.82rem;font-weight:650}
+.insp-cols .mid{text-align:center}
+.insp-item,.insp-cols{grid-template-columns:38px minmax(0,1fr) 176px 220px}
+.machine .insp-item,.machine .insp-cols{grid-template-columns:38px minmax(0,1fr) 212px 64px 220px}
+.insp-item .seg{display:flex}.insp-item .seg label{flex:1 1 auto}
+.sec-foot{border-top:1px solid #e6ecea;padding-top:12px;text-align:right;color:var(--muted);font-weight:650;font-size:.88rem}
+@media(max-width:1180px){.machine .insp-item,.machine .insp-cols{grid-template-columns:38px minmax(0,1fr) 212px 64px}.machine .insp-cols .rem{display:none}}
+@media(max-width:900px){.insp-item,.insp-cols{grid-template-columns:38px minmax(0,1fr) 176px}.insp-cols .rem{display:none}}
+@media(max-width:700px){.insp-cols{display:none}.insp-item{grid-template-columns:minmax(0,1fr)}.machine .insp-item{grid-template-columns:84px minmax(0,1fr)}}
