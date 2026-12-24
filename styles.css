@@ -511,40 +511,35 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 /* The date sets the size (20 and 13); the app name follows it, so the side menu is a little wider. */
 @media screen and (min-width:900px){.sidebar .brand,.banner-day strong{font-size:16px;line-height:24px}.sidebar .brand small,.banner-day span,.banner .stat span{font-size:13px;line-height:17px}.banner .stat strong{line-height:24px}.sidebar .brand{white-space:nowrap}}
 @media screen and (min-width:1131px){.sidebar .brand,.banner-day strong{font-size:20px}.shell,.shell.has-banner{grid-template-columns:252px minmax(0,1fr)}}
-/* Phone: the whole app sits in one rounded box, with the page background showing on all four sides. */
+/* Phone: the app fills the screen, and the dark header also fills the strip behind the notch. */
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}
 @media screen and (max-width:899px){
- .shell,.shell.bound{--gap-top:calc(12px + env(safe-area-inset-top));--gap-bottom:calc(12px + env(safe-area-inset-bottom));margin:var(--gap-top) 12px var(--gap-bottom);min-height:calc(100dvh - var(--gap-top) - var(--gap-bottom));border:1px solid var(--line);border-radius:26px;background:var(--card);overflow:clip}
- .main,.shell.bound .main{background:var(--page);padding-bottom:62px}
- .appbar,.shell.bound .appbar{top:var(--gap-top);height:60px;padding:0 12px;border-radius:25px 25px 0 0}
- .mobile-nav{left:13px;right:13px;bottom:calc(var(--gap-bottom) + 1px);height:52px;padding:0 6px;border-radius:0 0 25px 25px}
- /* Keeps the gap and the round corners in view while the page scrolls behind them. */
- .shell::after{content:"";position:fixed;inset:var(--gap-top) 12px var(--gap-bottom);border:1px solid var(--line);border-radius:26px;box-shadow:0 0 0 60px var(--page);pointer-events:none;z-index:40}
- #toast,.shell.bound #toast{left:24px;right:24px;bottom:calc(76px + env(safe-area-inset-bottom))}
- .guide-body>.guide,#guide-insp{scroll-margin-top:84px}.insp-item,.insp-finds input{scroll-margin:84px 0 84px}
+ .shell,.shell.bound{min-height:100dvh;background:var(--card)}
+ .main,.shell.bound .main{background:var(--page)}
+ #toast,.shell.bound #toast{left:16px;right:16px}
+ .guide-body>.guide,#guide-insp{scroll-margin-top:calc(72px + var(--safe-top))}.insp-item,.insp-finds input{scroll-margin:calc(72px + var(--safe-top)) 0 calc(72px + var(--safe-bottom))}
+ .login-aside{padding-top:calc(25px + var(--safe-top))}#update{top:calc(14px + var(--safe-top))}
 }
 @media screen and (max-width:345px){.jobs-page .toolbar{gap:6px;padding:8px 10px}.toolbar .btn{padding:0 9px;gap:5px}.view-switch button{width:34px}.row-actions{gap:4px}.row-actions .btn{padding:0 9px}.row-actions .status{padding:4px 7px}}
 /* Phone bottom menu: the open page is a rounded pill in the theme's highlight colour. */
 @media screen and (max-width:899px){
- .mobile-nav{height:56px;align-items:center;gap:2px;padding:0 6px}
+ .mobile-nav{height:calc(56px + var(--safe-bottom));align-items:center;gap:2px;padding:0 6px var(--safe-bottom)}
  .mobile-nav button{height:46px;padding:4px 0 3px;border-radius:23px}
  .mobile-nav button.active{background:var(--hover);color:var(--hover-ink)}
- .main,.shell.bound .main{padding-bottom:66px}
- #toast,.shell.bound #toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+ .main,.shell.bound .main{padding-bottom:calc(66px + var(--safe-bottom))}
+ #toast,.shell.bound #toast{bottom:calc(68px + var(--safe-bottom))}
 }
 @media screen and (max-width:345px){.row-actions .icon-btn{width:36px}.mobile-nav{padding:0 3px;gap:0}.mobile-nav button{font-size:9.5px;letter-spacing:-.02em}}
 @media screen and (max-width:899px){
  .mobile-nav{display:flex}.mobile-nav button{flex:1 1 auto;padding:4px 4px 3px;border-radius:18px}
- /* Slightly squarer than the frame, so nothing behind shows in the corners. */
- .mobile-nav{border-radius:0 0 18px 18px}.appbar,.shell.bound .appbar{border-radius:18px 18px 0 0}
 }
 @media screen and (max-width:345px){.row-actions .btn.secondary{padding:0 7px}.row-actions .icon-btn{width:34px}}
 @media screen and (max-width:345px){.log-row .row-actions{flex-wrap:nowrap;gap:4px}}
 /* Phone balance: one 16px side line, a pill search in the header, 12px between sections, quiet menu and row buttons. */
 @media screen and (max-width:899px){
- .shell,.shell.bound,.shell::after{border-radius:24px}
  .appbar,.shell.bound .appbar{height:64px;padding:14px 16px 12px}
  .search .nav-icon{left:14px;color:#ffffffbf}
- .search input{height:38px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;padding:0 14px 0 40px;color-scheme:dark}
+ .search input{height:38px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;padding:0 14px 0 40px;color-scheme:dark}
  .search input::placeholder{color:#ffffffbf;opacity:1}
  .banner{padding:0 16px}
  .shortcuts{padding:12px 8px;margin-bottom:12px}.shortcuts button{gap:6px}.shortcuts i{width:44px;height:44px;background:var(--soft2);border-color:var(--line)}.shortcuts .nav-icon{width:22px;height:22px;margin:0}
@@ -586,7 +581,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 /* The header is one block. On a computer its parts stay in the page grid; on a phone search, title and numbers stay pinned together. */
 .top{display:contents}
 @media screen and (max-width:899px){
- .top{display:block;position:sticky;top:var(--gap-top);z-index:10;background:var(--dark);border-radius:18px 18px 0 0;overflow:clip;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+ .top{display:block;position:sticky;top:0;z-index:10;background:var(--dark);padding-top:var(--safe-top);box-shadow:0 4px 12px rgba(0,0,0,.12)}
  .top .appbar,.shell.bound .top .appbar{position:static;border-radius:0}.top .banner{border-bottom:0}
 }
 @media print{.top{display:none!important}}
