@@ -11,6 +11,8 @@ function acceptableKey(value){
 const configured=base.startsWith('https://')&&acceptableKey(key);
 const app=$('#app'), toast=$('#toast');
 const icons={
+ back:'<path d="M19 12H5m6-6-6 6 6 6"/>',
+ inspect:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8.5 9.5 1.5 1.5 3-3M8 16h8"/>',
  dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
  plus:'<path d="M12 5v14M5 12h14"/>', history:'<path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7M12 7v5l4 2"/>',
  report:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/>',
@@ -25,7 +27,7 @@ const icons={
  arrow:'<path d="m10 6 6 6-6 6"/>', close:'<path d="m6 6 12 12M18 6 6 18"/>'
 };
 const ic=n=>'<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[n]||icons.log)+'</svg>';
-const navItems=[['dashboard','Home'],['history','Job history'],['report','Reports'],['guide','Guide'],['settings','Settings']];
+const navItems=[['dashboard','Home'],['history','Job history'],['report','Reports'],['inspection','Inspection'],['guide','Guide'],['settings','Settings']];
 const statuses=['Pending','In progress','Completed','Blocked'];
 const categories=['Inspection','Maintenance','Project execution','Engineering','Procurement','Inventory','Documentation','Meeting','Safety','Other'];
 const formatDate=v=>{if(!v)return '—';const d=new Date(v+'T12:00:00+08:00');return Number.isNaN(d.valueOf())?'—':new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kuala_Lumpur'}).format(d)};
@@ -39,6 +41,7 @@ const sessionKey='dwr.session.'+base;
 const photoUrls=new Map();
 let draftId='new',entryId='',threadId=null,continuing=null,dirty=false,preparing=false,pending=[],captions={},waitingForSignal=false;
 let session=null,demo=false,logs=[],profile={},page='dashboard',editing=null,removedPhotos=new Set(),busy=false,refreshPromise=null;
+let inspections=[],inspId=null;
 let historyView='list',calMonth=localDay().slice(0,7),calDay=localDay(),newDate=null;
 try{if(localStorage.getItem('dwr.view')==='calendar')historyView='calendar';}catch{}
 let historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};
@@ -64,7 +67,11 @@ async function loadData(){
  if(demo)return;
  const all=[];let offset=0;
  while(true){const chunk=await rest('job_logs','select=*&order=job_date.desc,created_at.desc&limit=500&offset='+offset);if(!Array.isArray(chunk))throw Error('Unable to load job logs.');all.push(...chunk);if(chunk.length<500)break;offset+=500;}
- logs=all;const p=await rest('profiles','select=*&limit=1');profile=p?.[0]||{user_id:session.user.id,full_name:'',company:'',position:''};
+ logs=all;inspections=[];inspAllowed=false;
+ // The database says whether this account may use Inspection; any failure means no.
+ try{inspAllowed=(await request('/rest/v1/rpc/dwr_can_inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}))===true;}catch{}
+ if(inspAllowed){try{const r=await rest('inspections','select=*&order=month.desc&limit=120');if(Array.isArray(r))inspections=r;}catch{}}
+ const p=await rest('profiles','select=*&limit=1');profile=p?.[0]||{user_id:session.user.id,full_name:'',company:'',position:''};
 }
 // Text of an unfinished entry is kept on this device until it is saved, discarded or the user signs out.
 const draftPrefix=()=>'dwr.draft.'+(session?.user?.id||'demo')+'.';
@@ -108,9 +115,9 @@ const button=(text,action,kind='secondary',icon='')=>'<button type="button" clas
 function login(error=''){
  app.innerHTML='<main class="login-page"><section class="login-aside">'+brand()+'<div><h1>Your work.<br>Your record.</h1><p>Document daily engineering activities, retrieve past work and create professional reports wherever you are.</p></div><div class="login-footer">Private records • Independent workspace</div></section><section class="login-content"><div class="login-box"><div><h1>Sign in</h1><p class="sub">Access your daily work records.</p></div>'+(error?'<div class="error" role="alert">'+esc(error)+'</div>':'')+(!configured?'<div class="notice">Supabase is not configured yet. Set up the new project or try the local sample demo.</div>':'')+'<form id="login-form"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="btn primary" type="submit" '+(!configured?'disabled':'')+'>Sign in</button></form>'+(!configured?button('Try sample demo','demo','secondary'):'')+'<p class="login-footer">Account access is managed in your dedicated Supabase project. No public registration.</p></div></section></main>';
 }
-function nav(mobile=false){return '<nav class="'+(mobile?'mobile-nav':'nav')+'" aria-label="'+(mobile?'Mobile navigation':'Main navigation')+'">'+navItems.map(([id,text])=>'<button type="button" class="'+(page===id||page==='entry'&&id==='history'?'active':'')+'" data-action="go:'+id+'">'+ic(id)+'<span>'+esc(text)+'</span></button>').join('')+'</nav>';}
+function nav(mobile=false){return '<nav class="'+(mobile?'mobile-nav':'nav')+'"'+(mobile&&canInspect()?' style="--n:6"':'')+' aria-label="'+(mobile?'Mobile navigation':'Main navigation')+'">'+navItems.filter(([id])=>id!=='inspection'||canInspect()).map(([id,text])=>'<button type="button" class="'+(page===id||page==='entry'&&id==='history'||page==='inspform'&&id==='inspection'?'active':'')+'" data-action="go:'+id+'">'+ic(id)+'<span>'+esc(text)+'</span></button>').join('')+'</nav>';}
 function header(title,sub,action=''){return '<header class="pagehead"><div><h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p></div>'+action+'</header>'}
-function shell(content){const name=profile.full_name||session?.user?.email||'Demo user';app.innerHTML='<div class="shell"><aside class="sidebar">'+brand()+nav()+'<div class="side-bottom"><div class="side-account"><div class="avatar">'+esc(name.charAt(0).toUpperCase())+'</div><div><strong>'+esc(name)+'</strong><small>'+esc(profile.position||'Work log')+'</small></div></div>'+button('Sign out','logout','ghost','logout')+'</div></aside><main class="main">'+(demo?'<div class="demo-banner">Sample demo — records are temporary and are not uploaded.</div>':'')+content+'</main>'+nav(true)+'</div>';fillPhotos();}
+function shell(content,cls='',top=''){const name=profile.full_name||session?.user?.email||'Demo user';app.innerHTML='<div class="shell'+(cls?' '+cls:'')+'"><aside class="sidebar">'+brand()+nav()+'<div class="side-bottom"><div class="side-account"><div class="avatar">'+esc(name.charAt(0).toUpperCase())+'</div><div><strong>'+esc(name)+'</strong><small>'+esc(profile.position||'Work log')+'</small></div></div>'+button('Sign out','logout','ghost','logout')+'</div></aside>'+top+'<main class="main">'+(demo?'<div class="demo-banner">Sample demo — records are temporary and are not uploaded.</div>':'')+content+'</main>'+nav(true)+'</div>';fillPhotos();}
 function empty(title='No job logs',description='Add your first job in Job history.'){return '<div class="empty">'+ic('log')+'<strong>'+esc(title)+'</strong>'+esc(description)+'</div>'}
 function stat(c,n,sub){return '<div class="stat"><span class="caption">'+esc(c)+'</span><strong>'+n+'</strong><span class="stat-note">'+esc(sub)+'</span></div>'}
 // A job worked on over several days is a thread of entries that share the first entry's id (thread_id).
@@ -149,6 +156,106 @@ function dailyQuote(){
  if(day%2){const [text,who,book]=pick(all.ancient);return '<figure class="quote"><blockquote>'+esc(text)+'</blockquote><figcaption><strong>'+esc(who)+'</strong>, '+esc(book)+'</figcaption></figure>';}
  const [text,meaning]=pick(all.malay);return '<figure class="quote"><blockquote lang="ms">'+esc(text)+'</blockquote><figcaption>'+esc(meaning)+' <strong>Peribahasa Melayu</strong></figcaption></figure>';
 }
+// ===== Monthly warehouse inspection: only for approved accounts. The list is kept in the database, never in this public file. =====
+let inspAllowed=false;
+const canInspect=()=>demo||inspAllowed;
+const inspSections=[
+ ['Warehouse housekeeping and cleanliness',['Warehouse floor is clean and free from rubbish','Walkways and aisles are clear and unobstructed','Materials are properly arranged and organised','No unnecessary items or unused materials lying around','Waste bins are available and emptied regularly','No signs of water leakage or dampness']],
+ ['Stock and inventory management',['All items are properly labelled','Stock is arranged according to designated locations','Stock quantity matches inventory records (spot check)','Incoming items are properly recorded','Outgoing items are properly recorded','Damaged or defective items are identified and separated','Items are stored properly to prevent damage','Slow-moving or obsolete stock is identified and reported']],
+ ['Safety and security',['Fire extinguishers are accessible and within inspection validity','Emergency exits are clear and accessible','First aid kit is available and adequately stocked','Electrical sockets and wiring are in good condition','No overloaded electrical sockets or extension cables','PPE is available and properly stored','Safety signs are visible and in good condition','No hazardous materials stored improperly']],
+ ['Storage and warehouse facilities',['Racks and shelves are stable and in good condition','Heavy items are stored at lower levels','Materials are stacked safely and securely','Doors, locks and windows are functioning properly','Lighting and ventilation are adequate','No signs of pest or rodent infestation']],
+ ['Tools, equipment and documentation',['Tools and equipment are properly stored','Tools and equipment are in good working condition','Damaged tools or equipment are tagged and reported','Equipment maintenance records are updated','Stock records and inventory lists are updated','Delivery orders and goods received records are properly filed']]
+];
+const inspItems=inspSections.flatMap(([,items],s)=>items.map((text,i)=>({k:(s+1)+'.'+(i+1),text,s,i})));
+const inspStatuses=['Open','In progress','Closed'];
+const monthName=m=>new Intl.DateTimeFormat('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-15T12:00:00Z'));
+function inspCount(results){const c={y:0,n:0,x:0};for(const it of inspItems){const r=results?.[it.k]?.r;if(c[r]!==undefined)c[r]++;}return c;}
+const inspOpen=rec=>(rec.findings||[]).filter(f=>f.status!=='Closed').length;
+const inspPercent=c=>c.y+c.n?Math.round(c.y*100/(c.y+c.n))+'% satisfactory':'No result yet';
+function demoInspections(){
+ const m=localDay().slice(0,7),prev=addDays(m+'-01',-1).slice(0,7),prev2=addDays(prev+'-01',-1).slice(0,7);
+ const make=(month,day,no)=>{const results={};inspItems.forEach(it=>{results[it.k]={r:no.includes(it.k)?'n':it.k==='4.6'?'x':'y',n:no.includes(it.k)?'See finding 1':''};});return {id:uid(),month,inspection_date:month+'-'+day,results,findings:no.length?[{finding:'Boxes left in aisle 3',action:'Move to rack B2',person:'James',date:month+'-28',status:'Open'}]:[],comments:'',prepared_by:'James',prepared_date:month+'-'+day,reviewed_by:'',reviewed_date:'',created_at:new Date().toISOString()};};
+ return [make(prev,'28',['1.2','5.4']),make(prev2,'29',[])];
+}
+function inspection(){
+ const month=localDay().slice(0,7),cur=inspections.find(x=>x.month===month),last=inspections[0],openAll=inspections.reduce((n,x)=>n+inspOpen(x),0);
+ const rows=inspections.map(x=>{const c=inspCount(x.results),o=inspOpen(x);return '<div class="insp-row"><div><strong>'+esc(monthName(x.month))+'</strong><small>Inspected '+esc(formatDate(x.inspection_date))+'</small></div><div class="insp-counts"><span>'+c.y+' Yes</span><span>'+c.n+' No</span><span>'+c.x+' N/A</span></div><span class="status '+(o?'in-progress':'completed')+'">'+(o?o+' open action'+(o>1?'s':''):'No open actions')+'</span><div class="row-actions">'+button('Open','insp-open:'+x.id,'secondary compact')+'</div></div>';}).join('');
+ shell(header('Inspection','Monthly warehouse inspection checklist.','<div class="head-actions">'+button(cur?'Open this month':'New inspection',cur?'insp-open:'+cur.id:'insp-new','primary','plus')+'</div>')+
+ '<div class="stats insp-stats">'+stat('This month',cur?'Started':'Not done',monthName(month))+stat('Last inspection',last?esc(monthName(last.month).split(' ')[0].slice(0,3)+' '+last.month.slice(0,4)):'None',last?inspPercent(inspCount(last.results)):'No inspection saved yet')+stat('Open actions',openAll,'From all months')+'</div>'+
+ '<section class="card"><div class="card-title"><h2>Past inspections</h2><span class="badge-private">Private: 2 users only</span></div>'+(rows?'<div class="insp-list">'+rows+'</div>':empty('No inspections yet','Press New inspection to start this month.'))+'</section>');
+}
+function findRow(f={},n=0){
+ const cell=(label,name,val,type='text')=>'<td data-l="'+label+'"><input type="'+type+'" data-f="'+name+'" value="'+esc(val||'')+'" aria-label="'+label+'" maxlength="300"></td>';
+ return '<tr class="find-row"><td data-l="No." class="find-no">'+n+'</td>'+cell('Finding / issue','finding',f.finding)+cell('Corrective action','action',f.action)+cell('Person responsible','person',f.person)+cell('Target date','date',f.date,'date')+'<td data-l="Status"><select data-f="status" aria-label="Status">'+selectOptions(inspStatuses,f.status||'Open')+'</select></td><td data-l="">'+button('Remove','insp-rm','secondary compact')+'</td></tr>';
+}
+function numberFindings(){[...document.querySelectorAll('.find-row .find-no')].forEach((td,i)=>td.textContent=i+1);}
+function addFinding(){const body=$('#finds');body.insertAdjacentHTML('beforeend',findRow({},body.children.length+1));inspRecalc();dirty=true;body.lastElementChild.querySelector('input').focus();}
+// Everything typed into the form, in the shape that is stored.
+function inspCollect(form){
+ const f=Object.fromEntries(new FormData(form)),results={};
+ for(const it of inspItems){const r=f['r_'+it.k]||'',n=(f['n_'+it.k]||'').trim();if(r||n)results[it.k]={r,n};}
+ const findings=[...form.querySelectorAll('.find-row')].map(row=>Object.fromEntries([...row.querySelectorAll('[data-f]')].map(el=>[el.dataset.f,el.value.trim()]))).filter(x=>x.finding||x.action||x.person);
+ return {month:f.month,inspection_date:f.inspection_date,results,findings,comments:(f.comments||'').trim(),prepared_by:(f.prepared_by||'').trim(),prepared_date:f.prepared_date||'',reviewed_by:(f.reviewed_by||'').trim(),reviewed_date:f.reviewed_date||''};
+}
+function inspRecalc(){
+ const form=$('#insp-form');if(!form)return;
+ const d=inspCollect(form),c=inspCount(d.results),by=inspSections.map(()=>0);
+ for(const it of inspItems)if(d.results[it.k]?.r)by[it.s]++;
+ by.forEach((n,i)=>{const el=$('#sc'+i);if(el)el.textContent=n+' of '+inspSections[i][1].length;});
+ $('#t-y').textContent=c.y;$('#t-n').textContent=c.n;$('#t-x').textContent=c.x;$('#t-o').textContent=[...form.querySelectorAll('.find-row [data-f=status]')].filter(el=>el.value!=='Closed'&&el.closest('.find-row').querySelector('[data-f=finding]').value.trim()).length;
+ const done=c.y+c.n+c.x;$('#pill-n').textContent=done+' / '+inspItems.length;$('#pill-ring').style.setProperty('--p',Math.round(done*100/inspItems.length)+'%');$('#pill').setAttribute('aria-label',done+' of '+inspItems.length+' items answered');
+ $('#t-p').textContent=c.y+c.n?Math.round(c.y*100/(c.y+c.n))+'%':'—';
+}
+function inspform(){
+ const existing=inspections.find(x=>x.id===inspId)||null,draftKey='insp-'+(inspId||'new'),draft=readDraft(draftKey);
+ const now=localDay(),rec={month:now.slice(0,7),inspection_date:now,results:{},findings:[],comments:'',prepared_by:profile.full_name||'',prepared_date:now,reviewed_by:'',reviewed_date:'',...existing,...draft?.values};
+ const months=[...new Set([rec.month,...Array.from({length:12},(_,i)=>{let m=now.slice(0,7);for(let k=0;k<i;k++)m=addDays(m+'-01',-1).slice(0,7);return m;})])].sort().reverse();
+ const radio=(k,v,label,val)=>'<label class="'+v+'"><input type="radio" name="r_'+k+'" value="'+v+'" '+(val===v?'checked':'')+'>'+label+'</label>';
+ const sections=inspSections.map(([title,items],s)=>'<section class="card form-section"><div class="sec-head"><h2>'+(s+1)+'. '+esc(title)+'</h2><small id="sc'+s+'"></small></div>'+items.map((text,i)=>{const k=(s+1)+'.'+(i+1),r=rec.results?.[k]||{};return '<div class="insp-item"><span class="no">'+k+'</span><span class="txt" id="q'+k.replace('.','_')+'">'+esc(text)+'</span><span class="seg" role="radiogroup" aria-labelledby="q'+k.replace('.','_')+'">'+radio(k,'y','Yes',r.r)+radio(k,'n','No',r.r)+radio(k,'x','N/A',r.r)+'</span><input type="text" name="n_'+k+'" value="'+esc(r.n||'')+'" placeholder="Remarks" maxlength="300" aria-label="Remarks for item '+k+'"></div>';}).join('')+'</section>').join('');
+ const finds=(rec.findings.length?rec.findings:[]).map((f,i)=>findRow(f,i+1)).join('');
+ const appbar='<header class="appbar"><button type="button" class="back" data-action="go:inspection" aria-label="Back to list">'+ic('back')+'</button><h1>'+esc(existing?monthName(existing.month):'New inspection')+'</h1><span class="pill" id="pill" role="img"><i class="ring" id="pill-ring"></i><span id="pill-n">0 / '+inspItems.length+'</span></span></header>';
+ shell('<div class="insp-screen">'+header(existing?'Inspection: '+monthName(existing.month):'New inspection','Tick one result for each item. The totals are counted for you.','<div class="head-actions">'+button('Back to list','go:inspection')+'</div>')+
+ (draft?'<div class="notice draft-note draft-slim"><span>Draft restored from this device</span>'+button('Discard','insp-discard','secondary compact')+'</div>':'')+
+ '<form id="insp-form"><section class="card form-section"><h2>Inspection details</h2><div class="form-grid">'+sel('Month','month',months,rec.month).replace(/<option value="([^"]+)"/g,(m,v)=>'<option value="'+v+'"').replace(/<option value="(\d{4}-\d{2})" ?(selected)?>[^<]*/g,(m,v,sl)=>'<option value="'+v+'" '+(sl||'')+'>'+monthName(v))+field('Inspection date','inspection_date',rec.inspection_date,'date','required')+'</div></section>'+sections+
+ '<section class="card form-section"><h2>6. Findings and corrective actions</h2><div class="table-wrap"><table class="insp-finds"><thead><tr><th>No.</th><th>Finding / issue</th><th>Corrective action</th><th>Person responsible</th><th>Target date</th><th>Status</th><th><span class="sr-only">Remove</span></th></tr></thead><tbody id="finds">'+finds+'</tbody></table></div><div style="margin-top:12px">'+button('Add finding','insp-add','secondary compact','plus')+'</div></section>'+
+ '<section class="card form-section"><h2>7. Inspection summary</h2><div class="stats insp-sum" aria-live="polite">'+stat('Total items',inspItems.length,'In this checklist')+stat('Satisfactory','<span id="t-y">0</span>','Yes')+stat('Unsatisfactory','<span id="t-n">0</span>','No')+stat('Not applicable','<span id="t-x">0</span>','N/A')+stat('Open actions','<span id="t-o">0</span>','Not closed')+'</div><p class="sub">Satisfactory rate (Yes out of Yes and No): <strong id="t-p">—</strong></p><div class="form-grid" style="margin-top:14px">'+area('Remarks / comments','comments',rec.comments,'Anything else to record this month…')+'</div></section>'+
+ '<section class="card form-section"><h2>Inspection acknowledgement</h2><div class="insp-sign"><div class="box"><strong>Prepared / inspected by</strong>'+field('Name','prepared_by',rec.prepared_by,'text','maxlength="120"')+field('Date','prepared_date',rec.prepared_date,'date')+'</div><div class="box"><strong>Reviewed / verified by</strong>'+field('Name','reviewed_by',rec.reviewed_by,'text','maxlength="120"')+field('Date','reviewed_date',rec.reviewed_date,'date')+'</div></div><p class="sub" style="margin-top:12px">Sign by hand on the printed page.</p></section>'+
+ '<div class="form-actions">'+(existing?button('Delete','insp-del:'+existing.id,'secondary','trash'):'')+button('Print / PDF','insp-print','secondary','print')+'<button type="submit" class="btn primary">Save inspection</button></div><div id="form-error" role="alert"></div></form></div><div class="insp-sheet" id="print-insp"></div>','bound',appbar);
+ const form=$('#insp-form');
+ const keep=()=>{dirty=true;inspRecalc();try{localStorage.setItem(draftPrefix()+draftKey,JSON.stringify({values:inspCollect(form),saved:Date.now()}))}catch{}};
+ form.addEventListener('input',keep);form.addEventListener('change',keep);inspRecalc();
+ draftId=draftKey;
+}
+// Printable page: built from what is on the screen now, so unsaved changes print too.
+function inspPrint(){
+ const form=$('#insp-form'),d=inspCollect(form),c=inspCount(d.results),mark=(r,v)=>r===v?'&#9746;':'&#9744;';
+ const sec=inspSections.map(([title,items],s)=>'<h3>'+(s+1)+'. '+esc(title)+'</h3><table class="ps"><colgroup><col style="width:6%"><col style="width:44%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:29%"></colgroup><thead><tr><th>No.</th><th>Inspection items</th><th>Yes</th><th>No</th><th>N/A</th><th>Remarks</th></tr></thead><tbody>'+items.map((t,i)=>{const k=(s+1)+'.'+(i+1),r=d.results[k]||{};return '<tr><td>'+(i+1)+'</td><td>'+esc(t)+'</td><td class="c">'+mark(r.r,'y')+'</td><td class="c">'+mark(r.r,'n')+'</td><td class="c">'+mark(r.r,'x')+'</td><td>'+esc(r.n||'')+'</td></tr>';}).join('')+'</tbody></table>').join('');
+ const rowsF=(d.findings.length?d.findings:[{},{},{}]).map((f,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(f.finding||'')+'</td><td>'+esc(f.action||'')+'</td><td>'+esc(f.person||'')+'</td><td>'+(f.date?esc(formatDate(f.date)):'')+'</td><td>'+esc(f.status||'')+'</td></tr>').join('');
+ const open=d.findings.filter(f=>f.status!=='Closed'&&f.finding).length;
+ $('#print-insp').innerHTML='<h1>Monthly warehouse inspection checklist</h1><table class="ps meta"><tr><th>Month:</th><td>'+esc(monthName(d.month))+'</td></tr><tr><th>Inspection date:</th><td>'+esc(formatDate(d.inspection_date))+'</td></tr></table>'+sec+
+ '<h3>6. Inspection findings and corrective actions</h3><table class="ps"><colgroup><col style="width:6%"><col style="width:28%"><col style="width:28%"><col style="width:15%"><col style="width:13%"><col style="width:10%"></colgroup><thead><tr><th>No.</th><th>Findings / issues identified</th><th>Required corrective action</th><th>Person responsible</th><th>Target completion date</th><th>Status</th></tr></thead><tbody>'+rowsF+'</tbody></table>'+
+ '<h3>7. Inspection summary</h3><table class="ps meta"><tr><th>Total items checked</th><td>'+inspItems.length+'</td></tr><tr><th>Satisfactory</th><td>'+c.y+'</td></tr><tr><th>Unsatisfactory</th><td>'+c.n+'</td></tr><tr><th>Not applicable</th><td>'+c.x+'</td></tr><tr><th>Outstanding corrective actions</th><td>'+open+'</td></tr></table>'+
+ '<p class="pc"><strong>Remarks / comments:</strong> '+esc(d.comments)+'</p><h3>Inspection acknowledgement</h3><table class="ps sign"><thead><tr><th>Prepared / inspected by</th><th>Reviewed / verified by</th></tr></thead><tbody><tr><td>Name: '+esc(d.prepared_by)+'</td><td>Name: '+esc(d.reviewed_by)+'</td></tr><tr><td class="sg">Signature:</td><td class="sg">Signature:</td></tr><tr><td>Date: '+(d.prepared_date?esc(formatDate(d.prepared_date)):'')+'</td><td>Date: '+(d.reviewed_date?esc(formatDate(d.reviewed_date)):'')+'</td></tr></tbody></table>';
+ document.title='Inspection '+d.month;window.print();setTimeout(()=>{document.title='Daily Work Report'},500);
+}
+async function saveInspection(form){
+ const d=inspCollect(form),id=inspId||uid();
+ if(!d.month||!d.inspection_date)throw Error('Choose the month and the inspection date.');
+ const clash=inspections.find(x=>x.month===d.month&&x.id!==id);
+ if(clash)throw Error('An inspection for '+monthName(d.month)+' already exists. Open it from the list.');
+ const record={...d,id,updated_at:new Date().toISOString()};let saved;
+ if(demo)saved={...(inspections.find(x=>x.id===id)||{created_at:new Date().toISOString()}),...record};
+ else{const rows=await rest('inspections','on_conflict=id','POST',record,{Prefer:'resolution=merge-duplicates,return=representation'});if(!Array.isArray(rows)||!rows.length)throw new ConnectionError('The reply was cut off. Press save again to make sure it is stored.');saved=rows[0];}
+ dropDraft('insp-'+(inspId||'new'));dirty=false;
+ inspections=inspections.filter(x=>x.id!==id).concat(saved).sort((a,b)=>b.month.localeCompare(a.month));
+ inspId=null;go('inspection',true);tell('Inspection saved.');
+}
+async function removeInspection(id){
+ const x=inspections.find(r=>r.id===id);if(!x||!confirm('Delete the inspection for '+monthName(x.month)+'? This cannot be undone.'))return;
+ if(!demo)await rest('inspections','id=eq.'+id,'DELETE');
+ inspections=inspections.filter(r=>r.id!==id);dropDraft('insp-'+id);dirty=false;inspId=null;go('inspection',true);tell('Inspection deleted.');
+}
+
 function dashboard(){
  const now=localDay(),thisMonth=logs.filter(l=>l.job_date.startsWith(now.slice(0,7))),today=logs.filter(l=>l.job_date===now),open=logs.filter(isOpen);
  const recent=logs.slice().sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at)).slice(0,6);
@@ -279,21 +386,23 @@ function guide(){
   row('See a day','Tap the day. Its jobs appear below the calendar.'),
   row('Add a job','Tap the day, then <strong>New job entry</strong>. The date is filled in.'),
   row('Open a job','Tap its title, or the pencil in the list below.'),
-  row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>');
+  row('Striped job','The job was on hold that day, so no work was done on it.')])+(canInspect()?'<section class="card guide"><h2>5. Inspection</h2><p>The monthly warehouse checklist. Only approved accounts see this tab.</p>'+table(['To do this','How'],[row('Start the month','Open <strong>Inspection</strong>, then <strong>New inspection</strong>. There is one inspection for each month.'),row('Tick the items','Choose <strong>Yes</strong>, <strong>No</strong> or <strong>N/A</strong> for every item. Use Remarks for anything you want to note.'),row('Record a problem','Add it under <strong>Findings and corrective actions</strong>, with who will fix it and by when. Set it to Closed when it is done.'),row('Print','Press <strong>Print / PDF</strong>. The page looks like the Word checklist, ready for signatures.')])+'</section>':'')+'');
 }
 function settings(){shell(header('Settings','Manage your report identity and account.')+'<section class="card"><div class="card-title"><h2>Report identity</h2></div><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section><section class="card" style="margin-top:16px"><h2>Account</h2><p class="sub">'+esc(session?.user?.email||'Local sample demo')+'</p><div class="form-actions" style="justify-content:flex-start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted" style="margin-top:14px">App version '+esc(version)+'</p>':'')+'</section>');}
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
  return ['Daily Work Report',f.start===f.end?f.start:f.start+' to '+f.end,project].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-');}
 function offline(message){waitingForSignal=true;app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
 function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class="sub" role="status">Loading your records…</p></main>';}
-function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,guide,settings}[page]||dashboard)();}
-const pageState=()=>({page,edit:page==='entry'?editing?.id||null:null,cont:page==='entry'&&!editing?continuing?.id||null:null,date:page==='entry'?newDate:null});
+function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,guide,settings,inspection,inspform}[page]||dashboard)();}
+const pageState=()=>({insp:page==='inspform'?inspId||'new':null,page,edit:page==='entry'?editing?.id||null:null,cont:page==='entry'&&!editing?continuing?.id||null:null,date:page==='entry'?newDate:null});
 function go(p,replace=false){const same=p===page;page=p;dirty=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
 const mayLeaveForGood=()=>!hasDrafts()||confirm('Sign out? Your unfinished draft on this device will be deleted.');
-const mayLeave=()=>page!=='entry'||!dirty||confirm('Leave this entry? Your text is kept as a draft, but photo changes are not.');
+const mayLeave=()=>page==='inspform'?!dirty||confirm('Leave this inspection? Your changes are kept as a draft on this device.'):page!=='entry'||!dirty||confirm('Leave this entry? Your text is kept as a draft, but photo changes are not.');
 // Restore the page held in browser history (Back button, reload, or signing in again).
 function resume(state=window.history.state){
- removedPhotos.clear();editing=null;continuing=null;newDate=state?.date||null;let next=['dashboard','history','entry','report','guide','settings'].includes(state?.page)?state.page:'dashboard';
+ removedPhotos.clear();editing=null;continuing=null;newDate=state?.date||null;let next=['dashboard','history','entry','report','guide','settings','inspection','inspform'].includes(state?.page)?state.page:'dashboard';
+ inspId=null;if(next.startsWith('insp')&&!canInspect())next='dashboard';
+ if(next==='inspform'){inspId=state.insp&&state.insp!=='new'?state.insp:null;if(inspId&&!inspections.find(x=>x.id===inspId)){inspId=null;next='inspection';}}
  if(next==='entry'&&state.edit){editing=logs.find(l=>l.id===state.edit)||null;if(!editing)next='history';}
  if(next==='entry'&&state.cont){continuing=logs.find(l=>l.id===state.cont)||null;if(!continuing)next='history';}
  go(next,true);
@@ -304,12 +413,13 @@ window.addEventListener('popstate',e=>{
  if(busy||!mayLeave()){window.history.pushState(pageState(),'');return;}
  resume(e.state);
 });
-window.addEventListener('beforeunload',e=>{if(page==='entry'&&dirty)e.preventDefault();});
+window.addEventListener('beforeunload',e=>{if((page==='entry'||page==='inspform')&&dirty)e.preventDefault();});
 window.addEventListener('online',()=>{if(waitingForSignal)start();});
 function demoStart(){
  demo=true;profile={full_name:'Demo Engineer',company:'Sample Engineering Company',position:'Mechanical Engineer'};
  const day=localDay(),created_at=new Date().toISOString();
  const make=(title,project,category,description,status,progress)=>({id:uid(),job_date:day,created_at,title,project,location:'',category,description,findings:'',follow_up:'',status,progress,photo_paths:[]});
+ inspections=demoInspections();
  logs=[make('Emergency shower inspection','MLNG','Inspection','Checked water flow, nozzle condition and accessibility.','Completed',100),make('Material preparation','Samalaju','Procurement','Reviewed spare parts availability for the upcoming maintenance work.','In progress',60),make('Technical documentation','Office','Documentation','Updated job records and prepared the technical report.','Pending',0)];
  go('dashboard');
 }
@@ -374,13 +484,19 @@ app.addEventListener('click',async e=>{
  if(action==='month'){const today=localDay();calMonth=arg==='today'?today.slice(0,7):addDays(calMonth+(arg==='1'?'-28':'-01'),arg==='1'?7:-1).slice(0,7);calDay=calMonth===today.slice(0,7)?today:'';render();$('[data-action="month:'+arg+'"]')?.focus({preventScroll:true});return;}
  if(action==='new'){newDate=page==='history'&&historyView==='calendar'&&calDay?calDay:null;editing=null;continuing=null;removedPhotos.clear();go('entry');return;}
  if(action==='edit'){continuing=null;editing=logs.find(l=>l.id===arg)||null;removedPhotos.clear();if(editing)go('entry');return;}
+ if(action==='insp-new'){inspId=null;go('inspform');return;}
+ if(action==='insp-open'){inspId=arg;go('inspform');return;}
+ if(action==='insp-add'){addFinding();return;}
+ if(action==='insp-rm'){target.closest('.find-row').remove();numberFindings();inspRecalc();dirty=true;return;}
+ if(action==='insp-print'){inspPrint();return;}
+ if(action==='insp-del'){busy=true;await removeInspection(arg);return;}
  if(action==='delete'){busy=true;await removeJob(arg);return;}
  if(action==='remove-photo'){dirty=true;removedPhotos.add(arg);target.closest('.photo').remove();return;}
  if(action==='reset-history'){historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};render();return;}
  if(action==='report'){const [start,end]=reportPresets[arg]();reportFilters={...reportFilters,start,end};go('report');return;}
  if(action==='zoom'){zoomPhoto(target.closest('figure'));return;}
  if(action==='print'){await printReport();return;}
- if(action==='logout'){if(!mayLeaveForGood())return;dropAllDrafts();dirty=false;clearPending();if(!demo&&session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}clearSession();demo=false;logs=[];profile={};editing=null;continuing=null;removedPhotos.clear();historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};page='dashboard';window.history.replaceState(pageState(),'');render();return;}
+ if(action==='logout'){if(!mayLeaveForGood())return;dropAllDrafts();dirty=false;clearPending();if(!demo&&session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}clearSession();demo=false;logs=[];inspections=[];inspAllowed=false;inspId=null;profile={};editing=null;continuing=null;removedPhotos.clear();historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};page='dashboard';window.history.replaceState(pageState(),'');render();return;}
  }catch(err){if(!demo&&!session)login(err.message);else tell(err.message||'Something went wrong.');}finally{busy=false;}
 });
 app.addEventListener('submit',async e=>{
@@ -390,10 +506,11 @@ app.addEventListener('submit',async e=>{
  try{
  if(form.id==='login-form'){setSession(await authFetch('token?grant_type=password',{email:f.email,password:f.password}));await loadData();resume();}
  if(form.id==='entry-form'){await saveEntry(form);}
+ if(form.id==='insp-form'){await saveInspection(form);}
  if(form.id==='history-filter'){if(f.start&&f.end&&f.start>f.end)throw Error('Start date must be before end date.');historyFilters={...historyFilters,...f};render();}
  if(form.id==='report-filter'){if(f.start>f.end)throw Error('Start date must be before end date.');reportFilters={...f,includePhotos:f.includePhotos==='on'};render();}
  if(form.id==='profile-form'){const p={...f};if(demo)profile={...profile,...p};else {p.user_id=session.user.id;await rest('profiles','on_conflict=user_id','POST',p,{Prefer:'resolution=merge-duplicates,return=representation'});profile={...profile,...p};}render();tell('Report identity saved.');}
- }catch(err){if(form.id!=='login-form'&&!demo&&!session){dirty=false;login(err.message+(form.id==='entry-form'?' Your text is kept as a draft.':''));}else if(form.id==='login-form'){clearSession();logs=[];profile={};login(err.message);}else if(form.id==='entry-form'){const error=$('#form-error');if(error){error.className='error';error.style.marginTop='12px';error.textContent=err.message}}else {tell(err.message||'Something went wrong.');}}finally{setFormBusy(form,false);}
+ }catch(err){if(form.id!=='login-form'&&!demo&&!session){dirty=false;login(err.message+(form.id==='entry-form'?' Your text is kept as a draft.':''));}else if(form.id==='login-form'){clearSession();logs=[];profile={};login(err.message);}else if(form.id==='entry-form'||form.id==='insp-form'){const error=$('#form-error');if(error){error.className='error';error.style.marginTop='12px';error.textContent=err.message}}else {tell(err.message||'Something went wrong.');}}finally{setFormBusy(form,false);}
 });
 // index.html names the current version in "app.js?v=…"; this file knows its own from the address it was loaded with.
 const version=new URL(import.meta.url).searchParams.get('v')||'';

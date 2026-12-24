@@ -1,4 +1,4 @@
-# Daily Work Report v1.9 — GitHub Pages deployment
+# Daily Work Report v1.10 — GitHub Pages deployment
 
 This web app is configured with the dedicated Daily-Work-Report Supabase project. It does not connect to Inventory QR.
 
@@ -42,3 +42,6 @@ The current version has no build dependencies. A4 PDF reports use the browser/mo
 Files are placed at the repository root to simplify web upload. The SQL file is for schema reference; real data, user accounts and job photos stay inside Supabase.
 
 Live authentication, upload and phone PDF testing must be completed before entering operational/customer records.
+
+## Inspection tab (v1.10)
+A monthly warehouse inspection checklist, visible only to approved accounts. The approved email addresses are stored in the database table `inspection_access` (never in this repository). Run `supabase_inspections.sql` once, then add the addresses with `insert into public.inspection_access(email) values ('name@example.com');`.
