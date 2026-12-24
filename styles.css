@@ -401,7 +401,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen and (max-width:899px){.card.form-section.slim{padding-top:4px;padding-bottom:4px}.slim .mini-item{border:0;min-height:40px;padding:0}.theme-row h2{font-size:12px}.theme-row .theme-pick label{padding:0 9px;gap:6px;min-height:34px;height:34px}.theme-row .theme-pick{height:auto;min-height:0}}
 
 /* ---- Home header on a computer: one piece ---- */
-.login-footer{color:#ffffffb8}
+.login-aside .login-footer{color:#ffffffb8}
 @media screen and (min-width:900px){
  .shell.has-banner .appbar{display:none}
  .banner{grid-area:1/2/3/3;height:96px;padding:0 32px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center}
