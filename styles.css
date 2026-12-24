@@ -178,3 +178,10 @@
 .map .ml{fill:none;stroke:#7b8f94;stroke-width:1.4}.map .ml.auto{stroke:var(--accent);stroke-width:3}
 .map-notes{margin:0;display:grid;gap:14px}.map-notes dt{font-weight:700}.map-notes dd{margin:3px 0 0;color:#445a60;line-height:1.5;max-width:62ch}
 @media(max-width:900px){.map-wrap{grid-template-columns:1fr}.map{max-width:440px;margin:auto}}
+
+/* Earlier entry of a job that was continued on a later day. */
+.status.continued{color:#3d5560;background:#e7edf0}
+
+.log-link{display:block;margin:3px 0 0;padding:0;border:0;background:none;font:inherit;font-size:.84rem;font-weight:650;color:var(--accent);text-align:left}
+button.log-link{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:700px){button.log-link{padding:7px 0}}

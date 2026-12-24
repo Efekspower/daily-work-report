@@ -128,6 +128,20 @@ function stat(c,n,sub){return '<div class="stat"><span class="caption">'+esc(c)+
 const threadKey=l=>l.thread_id||l.id;
 const thread=l=>logs.filter(x=>threadKey(x)===threadKey(l)).sort((a,b)=>a.job_date.localeCompare(b.job_date)||a.created_at.localeCompare(b.created_at));
 const isOpen=l=>l.status!=='Completed'&&thread(l).at(-1)?.id===l.id;
+// In lists, an earlier entry of a continued job shows what came next, so a finished job never looks open. Reports keep the status of that day.
+const shortDate=(day,from)=>{const [y,m,d]=day.split('-');return Number(d)+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+(y===from.slice(0,4)?'':' '+y);};
+function listStatus(l){
+ const all=thread(l),at=all.findIndex(x=>x.id===l.id),last=all.at(-1);if(l.status==='Completed'||at<0||at===all.length-1)return labelStatus(l.status);
+ const done=last.status==='Completed';return '<span class="status '+(done?'completed':'continued')+'" title="On '+esc(formatDate(l.job_date))+' the status was '+esc(l.status)+'">'+(done?'Completed ':'Continued ')+esc(shortDate((done?last:all[at+1]).job_date,l.job_date))+'</span>';
+}
+// Which entries this one links to. Tapping the line lists every entry of the job.
+function linkLine(l){
+ const all=thread(l),at=all.findIndex(x=>x.id===l.id),next=all[at+1],prev=all[at-1],parts=[];if(at<0||all.length<2)return '';
+ if(prev&&'Started '+formatDate(prev.job_date)!==startedText(l))parts.push('Continued from the '+formatDate(prev.job_date)+' report');
+ if(next)parts.push(next.job_date===l.job_date?'Continued later the same day':(next.status==='Completed'?'Continued and completed in the ':'Continued in the ')+formatDate(next.job_date)+' report');
+ if(!parts.length)return '';const text=esc(parts.join(' • '));
+ return l.job_no?'<button type="button" class="log-link" data-action="job:'+esc(l.job_no)+'" title="Show all entries of job '+esc(l.job_no)+'">'+text+'</button>':'<div class="log-link">'+text+'</div>';
+}
 const isWaiting=l=>l.status==='Blocked'||l.status==='Pending';
 const waitText=(l,when='')=>(l.status==='Pending'?'Pending':'On hold')+when+(l.hold_reason?': '+l.hold_reason:'');
 const dayBefore=day=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);};
@@ -152,7 +166,7 @@ function timeline(l){
   :waitText(p.entry,!p.end?' from '+formatDate(p.day):' '+formatDate(p.day)+(p.end===p.day?'':' to '+formatDate(p.end))));
 }
 const jobNo=l=>l.job_no?'<span class="job-no">'+esc(l.job_no)+'</span>':'';
-function logRow(l){return '<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(l.title)+jobNo(l)+'</div><div class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category,startedText(l),isWaiting(l)&&l.hold_reason?waitText(l):''].filter(Boolean).join(' • '))+'</div>'+(l.description?'<p class="log-summary">'+esc(l.description.length>160?l.description.slice(0,160)+'…':l.description)+'</p>':'')+'</div><div class="row-actions">'+labelStatus(l.status)+(isOpen(l)?'<button type="button" class="btn secondary compact" data-action="continue:'+esc(l.id)+'" aria-label="Continue '+esc(l.title)+'">Continue</button>':'')+'<button type="button" aria-label="Edit '+esc(l.title)+'" title="Edit job" class="icon-btn" data-action="edit:'+esc(l.id)+'">'+ic('edit')+'</button><button type="button" aria-label="Delete '+esc(l.title)+'" title="Delete job" class="icon-btn" data-action="delete:'+esc(l.id)+'">'+ic('trash')+'</button></div></article>';}
+function logRow(l){return '<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(l.title)+jobNo(l)+'</div><div class="log-meta">'+esc([formatDate(l.job_date),l.project,l.location,l.category,startedText(l),isWaiting(l)&&l.hold_reason?waitText(l):''].filter(Boolean).join(' • '))+'</div>'+linkLine(l)+(l.description?'<p class="log-summary">'+esc(l.description.length>160?l.description.slice(0,160)+'…':l.description)+'</p>':'')+'</div><div class="row-actions">'+listStatus(l)+(isOpen(l)?'<button type="button" class="btn secondary compact" data-action="continue:'+esc(l.id)+'" aria-label="Continue '+esc(l.title)+'">Continue</button>':'')+'<button type="button" aria-label="Edit '+esc(l.title)+'" title="Edit job" class="icon-btn" data-action="edit:'+esc(l.id)+'">'+ic('edit')+'</button><button type="button" aria-label="Delete '+esc(l.title)+'" title="Delete job" class="icon-btn" data-action="delete:'+esc(l.id)+'">'+ic('trash')+'</button></div></article>';}
 // Day number since 1970 in Malaysian time: even days show a proverb, odd days an ancient quote.
 function dailyQuote(){
  const all=window.DWR_QUOTES;if(!all)return '';
@@ -431,7 +445,7 @@ function calendar(rows){
  (chosen.length?chosen.map(x=>x.name==='On hold'?'<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(x.l.title)+jobNo(x.l)+'</div><div class="log-meta">'+esc(waitText(x.l,' since '+formatDate(x.l.job_date)))+'</div></div><div class="row-actions"><span class="status blocked">On hold</span><button type="button" class="icon-btn" title="Edit job" aria-label="Edit '+esc(x.l.title)+'" data-action="edit:'+esc(x.l.id)+'">'+ic('edit')+'</button></div></article>':logRow(x.l)).join(''):'<p class="muted">'+(calDay.startsWith(calMonth)?'No jobs on this day. New job entry will use this date.':'Tap a day to see its jobs.')+'</p>')+'</div></div>';
 }
 function history(){
- const f=historyFilters,cal=historyView==='calendar',rows=filtered(cal?{...f,start:'',end:''}:f),active=[f.q,f.project,f.status,f.category].filter(Boolean).length;
+ const f=historyFilters,cal=historyView==='calendar',rows=filtered(cal?{...f,start:'',end:''}:f).filter(l=>cal||!f.status||f.status==='Completed'||isOpen(l)),active=[f.q,f.project,f.status,f.category].filter(Boolean).length;
  const toggle='<div class="view-switch" role="group" aria-label="View">'+[['list','List'],['calendar','Calendar']].map(([id,text])=>'<button type="button" data-action="view:'+id+'" aria-pressed="'+(historyView===id)+'">'+text+'</button>').join('')+'</div>';
  const form='<form id="history-filter" class="filter"><div class="wide">'+field('Search','q',f.q,'search','placeholder="Job ID, title, findings…"')+'</div><div class="project">'+sel('Project','project',projectNames(),f.project,'All projects')+'</div>'+(cal?'':field('From','start',f.start,'date')+field('To','end',f.end,'date'))+sel('Status','status',statuses,f.status,'All statuses')+sel('Category','category',categories,f.category,'All categories')+'<div class="filter-actions"><button class="btn primary" type="submit">Apply filters</button>'+button('Reset','reset-history')+'</div></form>';
  shell(header('Job history','Add, find and update your daily work logs.','<div class="head-actions">'+toggle+button('New job entry','new','primary','plus')+'</div>')+'<section class="card">'+
@@ -526,7 +540,7 @@ function guide(){
   row(labelStatus('In progress'),'Work has started but is not finished.','Your estimate, e.g. 50%'),
   row(labelStatus('Blocked'),'Work has started but must stop and wait. Fill in <strong>Waiting for</strong>, e.g. spare part purchase.','Where the work stopped'),
   row(labelStatus('Completed'),'All the work is finished.','Set to 100%')])+
- '<h3>Pending or Blocked?</h3><p>If no work has been done yet, choose <strong>Pending</strong>. If you have started and cannot go on, choose <strong>Blocked</strong>.</p><h3>When a job takes more than one day</h3><p>Tap <strong>Continue</strong> on the unfinished job each day you work on it. Do not change the earlier entry to Completed. The report then shows the steps in order:</p>'+
+ '<h3>Pending or Blocked?</h3><p>If no work has been done yet, choose <strong>Pending</strong>. If you have started and cannot go on, choose <strong>Blocked</strong>.</p><h3>When a job takes more than one day</h3><p>Tap <strong>Continue</strong> on the unfinished job each day you work on it. Do not change the earlier entry to Completed. In the lists, the earlier entry shows <strong>Continued</strong> or <strong>Completed</strong> with the date by itself. The report shows the steps in order:</p>'+
  '<div class="guide-example"><p>Pending 18 Dec 2026 to 20 Dec 2026: Schedule not confirmed</p><p>Started 21 Dec 2026</p><p>On hold 21 Dec 2026 to 22 Dec 2026: Spare part purchase</p><p>Completed 23 Dec 2026</p></div></section>'+
  '<section class="card guide"><h2>2. Numbering</h2>'+
  table(['Number','Example','Meaning'],[
@@ -655,6 +669,7 @@ app.addEventListener('click',async e=>{
  if(action==='insp-del'){busy=true;await removeInspection(arg);return;}
  if(action==='delete'){busy=true;await removeJob(arg);return;}
  if(action==='remove-photo'){dirty=true;removedPhotos.add(arg);target.closest('.photo').remove();return;}
+ if(action==='job'){historyFilters={q:arg,start:'',end:'',project:'',status:'',category:''};historyView='list';go('history');return;}
  if(action==='reset-history'){historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};render();return;}
  if(action==='report'){const [start,end]=reportPresets[arg]();reportFilters={...reportFilters,start,end};go('report');return;}
  if(action==='zoom'){zoomPhoto(target.closest('figure'));return;}
