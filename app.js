@@ -63,10 +63,14 @@ async function authFetch(route,body){const res=await send(base+'/auth/v1/'+route
 async function refresh(){if(!session?.refresh_token)throw Error('Session expired. Sign in again.');if(refreshPromise)return refreshPromise;refreshPromise=authFetch('token?grant_type=refresh_token',{refresh_token:session.refresh_token}).then(setSession).catch(err=>{if(err instanceof ConnectionError)throw err;clearSession();throw Error('Your session has ended. Please sign in again.');}).finally(()=>refreshPromise=null);return refreshPromise;}
 async function request(path,options={},retry=true){if(!session)throw Error('Sign in to access your records.');if(session.expires_at<Date.now()/1000+45)await refresh();const h={apikey:key,Authorization:'Bearer '+session.access_token,...options.headers};const res=await send(base+path,{...options,headers:h},options.body instanceof Blob?120000:30000);if(res.status===401&&retry){await refresh();return request(path,options,false)}if(!res.ok){const err=await res.json().catch(()=>({}));throw Error(err.message||err.error_description||err.msg||'Request failed ('+res.status+')');}if(res.status===204)return null;return res.json().catch(()=>null);}
 const rest=(table,q='',method='GET',body,extra={})=>request('/rest/v1/'+table+(q?'?'+q:''),{method,headers:{'Content-Type':'application/json',Prefer:'return=representation',...extra},...(body===undefined?{}:{body:JSON.stringify(body)})});
-async function loadData(){
- if(demo)return;
+async function fetchJobs(){
  const all=[];let offset=0;
  while(true){const chunk=await rest('job_logs','select=*&order=job_date.desc,created_at.desc&limit=500&offset='+offset);if(!Array.isArray(chunk))throw Error('Unable to load job logs.');all.push(...chunk);if(chunk.length<500)break;offset+=500;}
+ return all;
+}
+async function loadData(){
+ if(demo)return;
+ const all=await fetchJobs();
  logs=all;inspections=[];inspAllowed=false;
  // The database says whether this account may use Inspection; any failure means no.
  try{inspAllowed=(await request('/rest/v1/rpc/dwr_can_inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}))===true;}catch{}
@@ -238,22 +242,26 @@ function inspPrint(){
  '<p class="pc"><strong>Remarks / comments:</strong> '+esc(d.comments)+'</p><h3>Inspection acknowledgement</h3><table class="ps sign"><thead><tr><th>Prepared / inspected by</th><th>Reviewed / verified by</th></tr></thead><tbody><tr><td>Name: '+esc(d.prepared_by)+'</td><td>Name: '+esc(d.reviewed_by)+'</td></tr><tr><td class="sg">Signature:</td><td class="sg">Signature:</td></tr><tr><td>Date: '+(d.prepared_date?esc(formatDate(d.prepared_date)):'')+'</td><td>Date: '+(d.reviewed_date?esc(formatDate(d.reviewed_date)):'')+'</td></tr></tbody></table>';
  document.title='Inspection '+d.month;window.print();setTimeout(()=>{document.title='Daily Work Report'},500);
 }
+// The database keeps a job entry for each inspection, so job history is read again after a change.
+async function reloadJobs(){if(demo)return;try{const all=await fetchJobs();logs=all;}catch{}}
 async function saveInspection(form){
  const d=inspCollect(form),id=inspId||uid();
  if(!d.month||!d.inspection_date)throw Error('Choose the month and the inspection date.');
  const clash=inspections.find(x=>x.month===d.month&&x.id!==id);
  if(clash)throw Error('An inspection for '+monthName(d.month)+' already exists. Open it from the list.');
- const record={...d,id,updated_at:new Date().toISOString()};let saved;
+ // An empty date must be sent as null; the database rejects an empty text.
+ const record={...d,prepared_date:d.prepared_date||null,reviewed_date:d.reviewed_date||null,id,updated_at:new Date().toISOString()};let saved;
  if(demo)saved={...(inspections.find(x=>x.id===id)||{created_at:new Date().toISOString()}),...record};
  else{const rows=await rest('inspections','on_conflict=id','POST',record,{Prefer:'resolution=merge-duplicates,return=representation'});if(!Array.isArray(rows)||!rows.length)throw new ConnectionError('The reply was cut off. Press save again to make sure it is stored.');saved=rows[0];}
  dropDraft('insp-'+(inspId||'new'));dirty=false;
  inspections=inspections.filter(x=>x.id!==id).concat(saved).sort((a,b)=>b.month.localeCompare(a.month));
+ await reloadJobs();
  inspId=null;go('inspection',true);tell('Inspection saved.');
 }
 async function removeInspection(id){
  const x=inspections.find(r=>r.id===id);if(!x||!confirm('Delete the inspection for '+monthName(x.month)+'? This cannot be undone.'))return;
  if(!demo)await rest('inspections','id=eq.'+id,'DELETE');
- inspections=inspections.filter(r=>r.id!==id);dropDraft('insp-'+id);dirty=false;inspId=null;go('inspection',true);tell('Inspection deleted.');
+ inspections=inspections.filter(r=>r.id!==id);dropDraft('insp-'+id);dirty=false;await reloadJobs();inspId=null;go('inspection',true);tell('Inspection deleted.');
 }
 
 function dashboard(){
