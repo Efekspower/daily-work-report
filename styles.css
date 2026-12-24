@@ -564,16 +564,22 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  .shortcuts{display:flex;justify-content:space-between;padding:12px 16px}.shortcuts button{width:44px;justify-items:center}.shortcuts span{white-space:nowrap}
  .card form>.form-actions{margin-top:16px;padding:0;background:none}
 }
-/* Phone job rows: status beside the title, quiet buttons under the text. */
+/* Phone job rows: plain type only. Title and status, then the job number with the details, then text and quiet actions. */
+.meta-id{display:none}
 @media screen and (max-width:899px){
- .log-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.log-head .log-title{min-width:0}.log-state{flex:none}
- .log-row .row-actions{gap:4px;margin-top:-2px}
- .log-row .row-actions .btn.secondary{height:30px;min-height:30px;padding:0 11px;font-size:11px;border:0;border-radius:99px;background:var(--soft);color:var(--accent)}
- .log-row .row-actions .icon-btn{width:30px;height:30px;min-height:30px;border:0;border-radius:99px;background:transparent}.log-row .row-actions .icon-btn .nav-icon{width:16px;height:16px}
+ .log-row{grid-template-columns:minmax(0,1fr);gap:4px;padding:14px 0}.log-row .log-icon,.log-title .job-no{display:none}.meta-id{display:inline}
+ .log-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.log-head .log-title{min-width:0}.log-state{flex:none}
+ .log-state .status{background:none;padding:0;border-radius:0;gap:6px;font-size:11px;color:var(--muted)}
+ .log-state .status::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);flex:none}
+ .log-state .status.completed{color:var(--good)}.log-state .status.completed::before{background:#2E9E62}
+ .log-state .status.in-progress,.log-state .status.pending{color:var(--wait)}.log-state .status.in-progress::before,.log-state .status.pending::before{background:#E39A1C}
+ .log-state .status.blocked{color:var(--bad)}.log-state .status.blocked::before{background:#D64545}
+ :root[data-theme=night] .log-state .status.completed{color:var(--good-bg)}:root[data-theme=night] .log-state .status:is(.in-progress,.pending){color:var(--wait-bg)}:root[data-theme=night] .log-state .status.blocked{color:var(--bad-bg)} /* the dark label colours cannot be read on Night's dark page */
+ .log-row .row-actions{grid-column:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-right:-6px}
+ .log-row .row-actions .btn.secondary{margin-right:auto;height:28px;min-height:28px;padding:0;border:0;background:none;color:var(--accent);font-size:12px;font-weight:700;gap:5px}
+ .log-row .row-actions .btn.secondary::after{content:"→"}
+ .log-row .row-actions .icon-btn{width:28px;height:28px;min-height:28px;border:0;border-radius:8px;background:none}.log-row .row-actions .icon-btn .nav-icon{width:16px;height:16px}
  .log-row .row-actions .icon-btn[data-action^=edit]{color:var(--muted)}
- .log-row .row-actions .web-only+.icon-btn{margin-left:-7px} /* lines the icon up with the text above */
- .log-row .row-actions .btn.secondary:active{background:var(--line)}.log-row .row-actions .icon-btn:active{background:var(--soft)}
+ .log-row .row-actions .btn.secondary:active{text-decoration:underline}.log-row .row-actions .icon-btn:active{background:var(--soft)}
 }
-@media screen and (max-width:899px) and (hover:hover){.log-row .row-actions .btn.secondary:hover{background:var(--line)}.log-row .row-actions .icon-btn:hover{background:var(--soft)}}
-.log-title .sp{font-size:0}
-@media screen and (max-width:899px){.log-title .sp{font-size:inherit;letter-spacing:5px}.log-title .job-no{margin-left:0}}
+@media screen and (max-width:899px) and (hover:hover){.log-row .row-actions .btn.secondary:hover{text-decoration:underline}.log-row .row-actions .icon-btn:hover{background:var(--soft)}}
