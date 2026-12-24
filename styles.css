@@ -156,3 +156,7 @@
 @media(max-width:1180px){.machine .insp-item,.machine .insp-cols{grid-template-columns:38px minmax(0,1fr) 212px 64px}.machine .insp-cols .rem{display:none}}
 @media(max-width:900px){.insp-item,.insp-cols{grid-template-columns:38px minmax(0,1fr) 176px}.insp-cols .rem{display:none}}
 @media(max-width:700px){.insp-cols{display:none}.insp-item{grid-template-columns:minmax(0,1fr)}.machine .insp-item{grid-template-columns:84px minmax(0,1fr)}}
+
+/* A quantity looks like plain text until it is clicked. */
+.insp-item .qty input[readonly]{border-color:transparent;background:transparent;font-weight:650;cursor:pointer;box-shadow:none}
+.insp-item .qty input[readonly]:hover,.insp-item .qty input[readonly]:focus{border-color:#cbd8d5;background:#f6f9f8}
