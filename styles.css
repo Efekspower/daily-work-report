@@ -502,3 +502,9 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 /* Daily quote sits right under the Recent activities title, in smaller text than the title. */
 .quote{margin:0 0 10px;padding:0;border:0}.quote blockquote{font-size:13px;font-weight:500;line-height:1.4}.quote figcaption{margin-top:2px;font-size:12px}
 @media screen and (max-width:899px){.quote{margin-top:2px}.quote blockquote{font-size:12px}.quote figcaption{font-size:11px}}
+/* App name and date: same bold size and same small size, on the same two lines. */
+@media screen and (min-width:900px){
+ .sidebar .brand,.banner-day strong{font-size:15px;line-height:22px;font-weight:700}
+ .sidebar .brand small,.banner-day span,.banner .stat span{font-size:12px;line-height:16px;font-weight:400;color:#ffffffc9}
+ .banner .stat strong{line-height:22px}.banner-day,.banner .stat{gap:0}
+}
