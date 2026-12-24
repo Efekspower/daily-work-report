@@ -12,7 +12,7 @@
 
 /* Inspection tab */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.badge-private{display:inline-flex;gap:6px;align-items:center;background:var(--wait-bg);color:var(--wait);border-radius:99px;font-size:var(--small);font-weight:700;padding:5px 11px;white-space:nowrap}
+
 .insp-list{display:grid}
 .insp-row{display:grid;grid-template-columns:minmax(150px,1fr) auto auto auto;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
 .insp-row:first-child{border-top:0}
@@ -167,7 +167,7 @@
 @media screen and (max-width:899px){input,select,textarea,.photo .photo-caption{font-size:16px!important}.insp-item,.insp-finds input{scroll-margin:70px 0 90px}}
 
 /* Inspection guide: the steps in order, side by side on a computer and stacked on a phone. */
-.insp-hub-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
 #guide-insp{scroll-margin-top:16px}
 .guide-steps{list-style:none;margin:6px 0 4px;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .guide-steps li{border:1px solid var(--line);border-radius:10px;background:var(--soft2);padding:14px;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-content:start;align-items:center}
@@ -296,7 +296,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen and (min-width:900px){
  .phone-only{display:none!important}
  html,body{height:100%;overflow:hidden}
- .shell{display:grid;grid-template:60px minmax(0,1fr)/220px minmax(0,1fr);height:100dvh;min-height:0;background:var(--card)}.shell.has-banner{grid-template-rows:60px 90px minmax(0,1fr)}
+ .shell{display:grid;grid-template:60px minmax(0,1fr)/220px minmax(0,1fr);height:100dvh;min-height:0;background:var(--card)}.shell.has-banner{grid-template-rows:60px 36px minmax(0,1fr)}
  .sidebar{grid-area:1/1/-1/2;height:100dvh;padding:11px 12px 14px;gap:14px;overflow:auto;scrollbar-width:none}
  .appbar{grid-area:1/2;justify-content:flex-end;padding:0 32px}.appbar .back,.appbar .bar-title,.appbar .pill{display:none!important}
  .banner{grid-area:2/2;height:90px;padding:0 32px;display:flex;justify-content:flex-end;align-items:center}
@@ -348,7 +348,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  .notice.draft-note{margin:0 0 8px;border-radius:0}.demo-banner{margin:0;border-radius:0}
  .form-actions{margin-top:14px}form>.form-actions{background:var(--card);margin:8px 0 0;padding:12px}#form-error{margin:8px 12px 0!important}
  .insp-stats{padding:12px;background:var(--card);margin-bottom:0}.insp-stats .stat strong{font-size:14px}
- .jobs-page{padding:0!important}.tabs button{height:40px;padding:0 12px}.toolbar{padding:10px 12px;gap:8px}.toolbar .count{width:100%}.toolbar>.btn.primary{order:4}.view-switch{order:5;margin-left:auto}.view-switch button{padding:0 11px}
+ .jobs-page{padding:0!important}.tabs button{height:40px;padding:0 12px}.toolbar{padding:10px 12px;gap:8px}.toolbar>.btn.primary{order:4}.view-switch{order:5;margin-left:auto}.view-switch button{padding:0 11px}
  .job-filter{position:static}.toolbar{position:relative}.job-filter .filter{left:12px;right:12px;top:100%;width:auto}
  .table-box{margin:0 12px 12px;overflow-x:auto}.jobs th{position:static}.jobs td,.jobs th{padding:8px}
  .calendar,.cal-head,.cal-legend,.cal-list{margin-left:12px;margin-right:12px}.cal-head{margin-top:4px}.cal-list{padding-bottom:14px}
@@ -394,31 +394,22 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen and (max-width:899px){.job-list{padding:0 12px 6px;border-top:1px solid var(--line)}}
 @media screen and (min-width:900px) and (max-width:1050px){.jobs .c-proj,.jobs td:nth-child(4){display:none}}
 /* Side menu starts level with the white area on Home, and stays there on every page. */
-@media screen and (min-width:900px) and (min-height:560px){.sidebar .brand{margin-bottom:87px}}
+@media screen and (min-width:900px) and (min-height:560px){.sidebar .brand{margin-bottom:33px}}
 .me-link{display:flex;align-items:center;gap:10px}
 /* Short one-line rows on Me: Guide (phone) and Colour theme (last). */
 .theme-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.theme-row h2{margin:0;white-space:nowrap}
 @media screen and (max-width:899px){.card.form-section.slim{padding-top:4px;padding-bottom:4px}.slim .mini-item{border:0;min-height:40px;padding:0}.theme-row h2{font-size:12px}.theme-row .theme-pick label{padding:0 9px;gap:6px;min-height:34px;height:34px}.theme-row .theme-pick{height:auto;min-height:0}}
 
-/* ---- Home header on a computer: one piece, with this month as index tabs standing on the white page ---- */
+/* ---- Home header on a computer: one piece ---- */
 .login-footer{color:#ffffffb8}
 @media screen and (min-width:900px){
- .bar-date{margin-right:auto;font-size:14px;color:#ffffffd9;white-space:nowrap}
  .shell.has-banner .appbar{display:none}
- .banner{grid-area:1/2/3/3;height:150px;padding:20px 32px 0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto;gap:0 32px;align-items:start}
+ .banner{grid-area:1/2/3/3;height:96px;padding:0 32px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center}
  .banner .tri,.banner .fade{display:none}
  .banner-day{display:grid;gap:3px}.banner-day strong{font-size:24px;line-height:1.2;letter-spacing:-.01em}.banner-day span{font-size:13px;color:#ffffffc9}
  .banner .stats{gap:0}.banner .stat{padding:0 22px;border-radius:0}.banner .stat+.stat{border-left:1px solid #ffffff2e}.banner .stat:last-child{padding-right:0}
- .month-tabs{grid-column:1/-1;align-self:end;display:grid;grid-template-columns:repeat(var(--days),minmax(0,1fr));gap:4px;align-items:end}
- .month-tabs button{height:26px;border:0;border-radius:6px 6px 0 0;background:none;color:#ffffffc4;font-size:12px;line-height:1;padding:0;display:grid;place-items:center;font-variant-numeric:tabular-nums}
- .month-tabs .later{color:#ffffff94}
- .month-tabs .has{background:var(--card);color:var(--ink);font-weight:700}.month-tabs .n2{height:32px}.month-tabs .n3{height:38px}.month-tabs .n4{height:44px}
- .month-tabs button:not(.has):hover{background:#ffffff26;color:#fff}.month-tabs .has:hover{background:var(--soft)}
- .month-tabs .now{box-shadow:inset 0 3px 0 var(--mark);font-weight:700}.month-tabs .now:not(.has){background:#ffffff26;color:#fff}
- .month-tabs button:focus-visible{outline-offset:-3px}
 }
-@media screen and (min-width:900px) and (max-width:1050px){.banner-day strong{font-size:18px}.banner .stat{padding:0 14px}.month-tabs{gap:2px}}
-:root{--mark:#F2B544}
+@media screen and (min-width:900px) and (max-width:1050px){.banner-day strong{font-size:18px}.banner .stat{padding:0 14px}}
 
 /* Reports: settings on the left, the paper on a desk beside it. Guide: list of sections on the left. */
 .presets{margin-bottom:14px}.presets [aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
@@ -427,7 +418,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 .guide-index button{border:0;background:none;color:var(--ink);text-align:left}
 .guide-body>.guide{scroll-margin-top:22px}
 @media screen and (min-width:900px){
- .appbar .insp-hub-top{display:flex;align-items:center;gap:12px;margin:0}.appbar .btn.secondary{background:#ffffff1f;border-color:#ffffff40;color:#fff}.appbar .btn.secondary:hover{background:#ffffff38}
+.appbar .btn.secondary{background:#ffffff1f;border-color:#ffffff40;color:#fff}.appbar .btn.secondary:hover{background:#ffffff38}
  .reports .main{padding:0}
  .rep{display:grid;grid-template-columns:304px minmax(0,1fr);min-height:100%}
  .rep-panel{align-self:start;position:sticky;top:0;padding:22px 24px 24px 32px!important}
@@ -462,4 +453,27 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 }
 @media screen and (min-width:900px) and (max-width:1130px){.job-bar{gap:6px 12px}.job-bar .tabs button{padding:0 8px}}
 @media screen and (min-width:900px) and (max-width:1060px){.jobs th{top:-22px}.job-bar{position:static}}
-@media screen and (min-width:900px){.banner{grid-template-rows:auto minmax(0,1fr) auto;padding-top:16px}.month-note{grid-column:1/-1;align-self:end;margin:0 0 8px;font-size:12px;line-height:1.3;color:#ffffffc9}.month-note strong{color:#fff;margin-right:6px}.month-tabs .n3,.month-tabs .n4{height:36px}}
+
+/* Header on a computer: 72 high on every page. Logo, date and numbers share one centre line and the same two text sizes. */
+@media screen and (min-width:900px){
+ .shell,.shell.has-banner{grid-template-rows:72px minmax(0,1fr)}
+ .shell.has-banner .banner{grid-area:1/2;height:72px}.main{grid-row:2}.appbar{height:72px}
+ .sidebar{padding-top:17px}.sidebar .brand{margin-bottom:3px!important}
+ .banner-day{margin-right:auto;gap:2px}.banner-day strong,.banner .stat strong{font-size:20px;line-height:24px;letter-spacing:0}.banner-day span,.banner .stat span{font-size:13px;line-height:17px}
+ .banner .stat{gap:2px}
+}
+@media screen and (min-width:900px) and (max-width:1130px){.banner-day strong{font-size:16px}.search{width:auto;flex:0 1 460px}}
+@media screen and (min-width:900px){.pair .card-title{min-height:38px}}
+@media screen and (min-width:900px){.shell{background:var(--dark)}.main{background:var(--card)}}
+/* Reports on a computer: settings and report are two sheets with the same top edge, and their titles share one baseline. */
+@media screen and (min-width:900px){
+ .rep,.rep .rep-desk{background:var(--page)}
+ .rep{grid-template-columns:288px minmax(0,1fr);gap:24px;padding:24px 32px 48px;align-content:start}
+ .rep .rep-desk{border:0;padding:0}
+ .rep .rep-panel{top:24px;padding:28px 20px 24px!important;background:var(--card);border:1px solid var(--line);border-radius:0;box-shadow:0 1px 2px #0000001a,0 8px 24px #0000001a}
+ .rep .report-paper{padding-top:28px}
+ .rep .report-head h2,.rep-panel .card-title h2{line-height:32px}.rep-panel .card-title{min-height:32px;margin:0 0 14px}
+}
+@media screen and (min-width:900px) and (max-width:1099px){.rep{grid-template-columns:248px minmax(0,1fr);gap:16px;padding:20px 16px 40px}.rep .rep-panel{top:20px;padding:28px 14px 20px!important}}
+@media screen and (min-width:900px){.rep{justify-content:center}.rep-panel .card-title h2{position:relative;top:3px}}
+@media screen and (min-width:1100px){.rep{grid-template-columns:288px minmax(0,900px)}}

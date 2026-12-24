@@ -141,14 +141,13 @@ function nav(mobile=false){
 }
 // A page that is in the menu does not repeat its name; the heading stays for screen readers.
 const inMenu=()=>page!=='entry'&&page!=='inspform'&&!(page==='inspection'&&inspKind);
-let barAction='';
-function header(title,sub,action=''){pageTitle=title;barAction='';if(inMenu()&&wide.matches&&action){barAction=action;action='';}return '<header class="pagehead'+(inMenu()?' plain':'')+(action?'':' bare')+'"><div><h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p></div>'+action+'</header>'}
+function header(title,sub,action=''){pageTitle=title;return '<header class="pagehead'+(inMenu()?' plain':'')+(action?'':' bare')+'"><div><h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p></div>'+action+'</header>'}
 function topbar(bar){
  const searches=inMenu()&&['dashboard','history'].includes(page),listed=page==='history';
  const back=bar?.back||(page==='entry'?'go:history':page==='inspection'&&inspKind?'go:inspection':page==='guide'&&canInspect()?'go:'+guideFrom:'');
  const box='<input type="search" name="q" '+(listed?'form="history-filter" value="'+esc(historyFilters.q)+'"':'')+' placeholder="Search job ID, title, findings…" aria-label="Search jobs" enterkeyhint="search">';
- return '<header class="appbar"><span class="bar-date web-only">'+esc(longDay(localDay()))+'</span>'+(searches?'':(back?'<button type="button" class="back" data-action="'+back+'" aria-label="Back">'+ic('back')+'</button>':'')+'<strong class="bar-title">'+esc(bar?.title||pageTitle)+'</strong>')+
- (listed?'<div class="search" role="search">'+ic('search')+box+'</div>':searches?'<form class="search phone-only" id="bar-search" role="search">'+ic('search')+box+'</form>':'')+barAction+(bar?.extra||'')+'</header>';
+ return '<header class="appbar">'+dayBlock()+(searches?'':(back?'<button type="button" class="back" data-action="'+back+'" aria-label="Back">'+ic('back')+'</button>':'')+'<strong class="bar-title">'+esc(bar?.title||pageTitle)+'</strong>')+
+ (listed?'<div class="search" role="search">'+ic('search')+box+'</div>':searches?'<form class="search phone-only" id="bar-search" role="search">'+ic('search')+box+'</form>':'')+(bar?.extra||'')+'</header>';
 }
 function shell(content,cls='',bar=null,banner=''){
  const old=$('.main'),view=page+'|'+(inspKind||''),top=old&&app.dataset.view===view?old.scrollTop:0;
@@ -261,7 +260,7 @@ function inspHub(){
   const list=inspOf(kind),due=inspDue(kind),waits=inspWaits(kind),cur=list.find(x=>x.month===due),last=list[0],d=inspForms[kind]?.details||{},machine=[d.brand,d.model,d.id_no].filter(Boolean).join(' ');
   return '<section class="card insp-card"><div class="insp-card-head"><h2>'+esc(t.name)+'</h2>'+inspNow(kind)+'</div><p class="sub">'+esc(t.machine?machine||'Machine details not set':'Whole warehouse')+'</p><dl><div><dt>'+esc(monthName(waits?t.from:due))+'</dt><dd>'+(cur?esc(formatDate(cur.inspection_date)):'Not started')+'</dd></div><div><dt>'+(cur||waits?'Next inspection':'Due')+'</dt><dd>'+(cur||waits?'From '+esc(nextFirst):t.machine?'Now':'By the end of this month')+'</dd></div><div><dt>Checklist</dt><dd>'+t.items.length+' items</dd></div></dl><div class="insp-card-actions">'+button(cur?'Open '+monthName(due).split(' ')[0]:'New inspection',cur?'insp-open:'+cur.id:'insp-new:'+kind,cur||waits?'secondary':'primary',cur?'':'plus')+button('Past records','insp-kind:'+kind)+'</div></section>';
  }).join('');
- shell(header('Inspection','Choose an inspection.','<div class="insp-hub-top"><span class="badge-private">Private: 2 users only</span>'+button('How to use','insp-guide','secondary compact','guide')+'</div>')+'<div class="insp-hub">'+cards+'</div>');
+ shell(header('Inspection','Choose an inspection.')+'<div class="insp-hub">'+cards+'</div>');
 }
 function inspection(){
  if(!inspTypes[inspKind]){inspHub();return;}
@@ -270,7 +269,7 @@ function inspection(){
  const years=[...new Set(all.map(x=>x.month.slice(0,4)))],curCount=cur?inspCount(cur.results,kind):null,curDone=curCount&&curCount.y+curCount.n+curCount.x===t.items.length;
  shell('<div class="insp-screen">'+header(t.name,t.machine?'One for each month, done after the month ends.':'One for each month, done during the month.','<div class="head-actions">'+button('All inspections','go:inspection','secondary','back')+button('New inspection','insp-new:'+kind,'primary','plus')+'</div>')+
  '<div class="stats insp-stats">'+stat(monthName(waits?t.from:month),cur?(curDone?'Done':'Started'):waits?'Not started':'Not done',cur?'Inspected '+formatDate(cur.inspection_date):waits?'First inspection':t.machine?'Due now':'Due this month')+stat('Last inspection',last?esc(monthName(last.month).slice(0,3)+' '+last.month.slice(0,4)):'None',last?inspPercent(inspCount(last.results,kind)):'No inspection saved yet')+(t.machine?stat('Items not OK',last?inspOpen(last):0,'In the last inspection'):stat('Open actions',openAll,'From all months'))+'</div>'+
- '<section class="card"><div class="card-title"><h2>Past records</h2><span class="badge-private">Private: 2 users only</span></div>'+(rows?'<div class="insp-printbar"><div class="field"><label for="print-month">Month</label><select id="print-month"></select></div><div class="field"><label for="print-year">Year</label><select id="print-year">'+selectOptions(years,last.month.slice(0,4))+'</select></div>'+button('Print report','insp-print-list','primary','print')+'</div><div class="insp-list">'+rows+'</div>':empty('No inspections yet','Press New inspection to start.'))+'</section></div><div class="insp-sheet" id="print-insp"></div>');
+ '<section class="card"><div class="card-title"><h2>Past records</h2></div>'+(rows?'<div class="insp-printbar"><div class="field"><label for="print-month">Month</label><select id="print-month"></select></div><div class="field"><label for="print-year">Year</label><select id="print-year">'+selectOptions(years,last.month.slice(0,4))+'</select></div>'+button('Print report','insp-print-list','primary','print')+'</div><div class="insp-list">'+rows+'</div>':empty('No inspections yet','Press New inspection to start.'))+'</section></div><div class="insp-sheet" id="print-insp"></div>');
  if(rows){fillPrintMonths(last.month.slice(5));$('#print-year').addEventListener('change',()=>fillPrintMonths($('#print-month').value));}
 }
 function findRow(f={},n=0){
@@ -436,21 +435,17 @@ async function removeInspection(id){
 }
 
 const longDay=day=>new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(day+'T00:00:00Z'));
-// This month as index tabs: a day with jobs is a tab standing on the page below, taller with more jobs.
-function monthTabs(now){
- const month=now.slice(0,7),days=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate(),count={};
- for(const l of logs)if(l.job_date.startsWith(month))count[l.job_date]=(count[l.job_date]||0)+1;
- return '<p class="month-note web-only"><strong>Jobs in '+esc(monthName(month).split(' ')[0])+'</strong> Days with a tab have jobs. Click a day to open it.</p><nav class="month-tabs web-only" aria-label="Days in '+esc(monthName(month))+'" style="--days:'+days+'">'+Array.from({length:days},(_,i)=>{
-  const day=month+'-'+String(i+1).padStart(2,'0'),n=count[day]||0,tip=longDay(day)+': '+(n?n+(n===1?' job':' jobs'):'no jobs')+(day===now?' (today)':'');
-  return '<button type="button" class="'+(n?'has n'+Math.min(n,4):'')+(day===now?' now':day>now?' later':'')+'" data-action="open-day:'+day+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"'+(day===now?' aria-current="date"':'')+'>'+(i+1)+'</button>';}).join('')+'</nav>';
+// Today and the last update, at the left of the dark header on every page of a computer.
+function dayBlock(){
+ const time=lastUpdate?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kuala_Lumpur'}).format(lastUpdate):'';
+ return '<div class="banner-day web-only"><strong>'+esc(longDay(localDay()))+'</strong>'+(time?'<span>Last update '+esc(time)+'</span>':'')+'</div>';
 }
-// Dark header on Home: today, the numbers that matter (each opens its page) and the month.
+// Dark header on Home: today, the numbers that matter (each opens its page).
 function homeBanner(){
  const now=localDay(),month=now.slice(0,7);
  const nums=[[logs.filter(l=>l.job_date===now).length,'Today','show:today'],[logs.filter(l=>l.job_date.startsWith(month)).length,'This month','show:month'],[logs.filter(isOpen).length,'Open jobs','show:open']];
- const time=lastUpdate?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kuala_Lumpur'}).format(lastUpdate):'';
- return '<section class="banner" aria-label="Today at a glance"><svg class="tri" viewBox="0 0 260 60" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="t1" d="M40 0H140L90 50Z"/><path class="t2" d="M140 0L200 60H80Z"/><path class="t1" d="M140 0H260L200 60Z"/><path class="t3" d="M260 0V60H200Z"/></svg><i class="fade" aria-hidden="true"></i><div class="banner-name">Daily Work<br>Report</div><div class="banner-day web-only"><strong>'+esc(longDay(now))+'</strong>'+(time?'<span>Last update '+esc(time)+'</span>':'')+'</div><div class="banner-side"><div class="stats">'+
- nums.map(([n,name,action])=>'<button type="button" class="stat" data-action="'+action+'"><strong>'+n+'</strong><span>'+name+'</span></button>').join('')+'</div></div>'+monthTabs(now)+'</section>';
+ return '<section class="banner" aria-label="Today at a glance"><svg class="tri" viewBox="0 0 260 60" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="t1" d="M40 0H140L90 50Z"/><path class="t2" d="M140 0L200 60H80Z"/><path class="t1" d="M140 0H260L200 60Z"/><path class="t3" d="M260 0V60H200Z"/></svg><i class="fade" aria-hidden="true"></i><div class="banner-name">Daily Work<br>Report</div>'+dayBlock()+'<div class="banner-side"><div class="stats">'+
+ nums.map(([n,name,action])=>'<button type="button" class="stat" data-action="'+action+'"><strong>'+n+'</strong><span>'+name+'</span></button>').join('')+'</div></div></section>';
 }
 function dashboard(){
  const month=localDay().slice(0,7);
@@ -738,14 +733,12 @@ app.addEventListener('click',async e=>{
   if(arg==='history'&&(page!=='entry'||target.closest('.mobile-nav,.sidebar'))){historyFilters=noFilters();try{historyView=localStorage.getItem('dwr.view')==='calendar'?'calendar':'list';}catch{}}
   go(arg);}return;}
  if(action==='guide-to'){document.querySelectorAll('.guide-body>.guide')[+arg]?.scrollIntoView({block:'start'});return;}
- if(action==='insp-guide'){if(page!=='guide')go('guide');$('#guide-insp')?.scrollIntoView({block:'start'});return;}
  if(action==='insp-kind'){if(mayLeave()){inspKind=arg;inspId=null;go('inspection');}return;}
  if(action==='retry'){await start();return;}
  if(action==='discard-draft'){if(!confirm('Discard this draft? The text cannot be recovered.'))return;dropDraft(draftId);removedPhotos.clear();if(draftId!==editing?.id)editing=null;render();return;}
  if(action==='remove-new'){const p=pending.find(x=>x.key===arg);if(p){URL.revokeObjectURL(p.url);pending=pending.filter(x=>x!==p);if(p.path)deletePhoto(p.path).catch(()=>{});drawPending();}return;}
  if(action==='continue'){const l=logs.find(x=>x.id===arg);if(l){editing=null;continuing=l;removedPhotos.clear();go('entry');}return;}
  if(action==='tab'){historyFilters={...historyFilters,status:arg};render();$('[data-action="tab:'+arg+'"]')?.focus({preventScroll:true});return;}
- if(action==='open-day'){historyFilters=noFilters();historyView='calendar';calDay=arg;calMonth=arg.slice(0,7);go('history');return;}
  if(action==='show'){const today=localDay();historyFilters={...noFilters(),...(arg==='open'?{status:'Open'}:arg==='today'?{start:today,end:today}:{start:monthStart(),end:today})};historyView='list';go('history');return;}
  if(action==='view'){historyView=arg==='calendar'?'calendar':'list';try{localStorage.setItem('dwr.view',historyView)}catch{}if(page!=='history'){historyFilters=noFilters();go('history');return;}render();$('[data-action="view:'+arg+'"]')?.focus({preventScroll:true});return;}
  if(action==='day'||action==='more'){calDay=arg;render();$('.cal-num[data-action="day:'+arg+'"]')?.focus({preventScroll:true});if(action==='more')$('#cal-list').scrollIntoView({block:'nearest'});return;}
