@@ -53,9 +53,8 @@ let theme=themes[document.documentElement.dataset.theme]?document.documentElemen
 function setTheme(name){
  theme=themes[name]?name:'blue';document.documentElement.dataset.theme=theme;try{localStorage.setItem('dwr.theme',theme)}catch{}
  const meta=$('meta[name=theme-color]');if(meta)meta.content=themes[theme][1];
- for(const el of document.querySelectorAll('[data-theme-pick]')){if(el.type==='radio')el.checked=el.value===theme;else el.value=theme;}
+ for(const el of document.querySelectorAll('[data-theme-pick]')){el.checked=el.value===theme;}
 }
-const themeOptions=()=>Object.entries(themes).map(([id,[text]])=>'<option value="'+id+'"'+(id===theme?' selected':'')+'>'+text+'</option>').join('');
 const wide=matchMedia('(min-width:900px)');
 let pageTitle='',lastUpdate=null;
 const noFilters=()=>({q:'',start:'',end:'',project:'',status:'',category:''});
@@ -147,9 +146,8 @@ function topbar(bar){
  const searches=inMenu()&&['dashboard','history'].includes(page),listed=page==='history';
  const back=bar?.back||(page==='entry'?'go:history':page==='inspection'&&inspKind?'go:inspection':page==='guide'&&canInspect()?'go:'+guideFrom:'');
  const box='<input type="search" name="q" '+(listed?'form="history-filter" value="'+esc(historyFilters.q)+'"':'')+' placeholder="Search job ID, title, findings…" aria-label="Search jobs" enterkeyhint="search">';
- return '<header class="appbar">'+(searches?'':(back?'<button type="button" class="back" data-action="'+back+'" aria-label="Back">'+ic('back')+'</button>':'')+'<strong class="bar-title">'+esc(bar?.title||pageTitle)+'</strong>')+
- (listed?'<div class="search" role="search">'+ic('search')+box+'</div>':searches?'<form class="search phone-only" id="bar-search" role="search">'+ic('search')+box+'</form>':'')+(bar?.extra||'')+
- '<select class="theme-box" data-theme-pick aria-label="Colour theme">'+themeOptions()+'</select></header>';
+ return '<header class="appbar"><span class="bar-date web-only">'+esc(longDay(localDay()))+'</span>'+(searches?'':(back?'<button type="button" class="back" data-action="'+back+'" aria-label="Back">'+ic('back')+'</button>':'')+'<strong class="bar-title">'+esc(bar?.title||pageTitle)+'</strong>')+
+ (listed?'<div class="search" role="search">'+ic('search')+box+'</div>':searches?'<form class="search phone-only" id="bar-search" role="search">'+ic('search')+box+'</form>':'')+(bar?.extra||'')+'</header>';
 }
 function shell(content,cls='',bar=null,banner=''){
  const old=$('.main'),view=page+'|'+(inspKind||''),top=old&&app.dataset.view===view?old.scrollTop:0;
@@ -431,13 +429,22 @@ async function removeInspection(id){
  inspections=inspections.filter(r=>r.id!==id);dropDraft('insp-'+id);dirty=false;clearInspPhotos();await reloadJobs();inspId=null;go('inspection',true);tell('Inspection deleted.');
 }
 
-// Dark band under the top bar: the numbers that matter, each opens its page.
+const longDay=day=>new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(day+'T00:00:00Z'));
+// This month as index tabs: a day with jobs is a tab standing on the page below, taller with more jobs.
+function monthTabs(now){
+ const month=now.slice(0,7),days=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate(),count={};
+ for(const l of logs)if(l.job_date.startsWith(month))count[l.job_date]=(count[l.job_date]||0)+1;
+ return '<nav class="month-tabs web-only" aria-label="Days in '+esc(monthName(month))+'" style="--days:'+days+'">'+Array.from({length:days},(_,i)=>{
+  const day=month+'-'+String(i+1).padStart(2,'0'),n=count[day]||0,tip=longDay(day)+': '+(n?n+(n===1?' job':' jobs'):'no jobs')+(day===now?' (today)':'');
+  return '<button type="button" class="'+(n?'has n'+Math.min(n,4):'')+(day===now?' now':day>now?' later':'')+'" data-action="open-day:'+day+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"'+(day===now?' aria-current="date"':'')+'>'+(i+1)+'</button>';}).join('')+'</nav>';
+}
+// Dark header on Home: today, the numbers that matter (each opens its page) and the month.
 function homeBanner(){
  const now=localDay(),month=now.slice(0,7),kinds=Object.keys(inspTypes),done=kinds.filter(k=>inspOf(k).some(x=>x.month===month)).length;
  const nums=[[logs.filter(l=>l.job_date===now).length,'Today','show:today'],[logs.filter(l=>l.job_date.startsWith(month)).length,'This month','show:month'],[logs.filter(isOpen).length,'Open jobs','show:open'],...(canInspect()?[[done+'/'+kinds.length,'Inspections','go:inspection']]:[])];
  const time=lastUpdate?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kuala_Lumpur'}).format(lastUpdate):'';
- return '<section class="banner" aria-label="Today at a glance"><svg class="tri" viewBox="0 0 260 60" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="t1" d="M40 0H140L90 50Z"/><path class="t2" d="M140 0L200 60H80Z"/><path class="t1" d="M140 0H260L200 60Z"/><path class="t3" d="M260 0V60H200Z"/></svg><i class="fade" aria-hidden="true"></i><div class="banner-name">Daily Work<br>Report</div><div class="banner-side"><div class="stats">'+
- nums.map(([n,name,action])=>'<button type="button" class="stat" data-action="'+action+'"><strong>'+n+'</strong><span>'+name+'</span></button>').join('')+'</div>'+(time?'<p class="last-update">Last update '+esc(time)+'</p>':'')+'</div></section>';
+ return '<section class="banner" aria-label="Today at a glance"><svg class="tri" viewBox="0 0 260 60" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path class="t1" d="M40 0H140L90 50Z"/><path class="t2" d="M140 0L200 60H80Z"/><path class="t1" d="M140 0H260L200 60Z"/><path class="t3" d="M260 0V60H200Z"/></svg><i class="fade" aria-hidden="true"></i><div class="banner-name">Daily Work<br>Report</div><div class="banner-day web-only"><strong>'+esc(longDay(now))+'</strong>'+(time?'<span>Last update '+esc(time)+'</span>':'')+'</div><div class="banner-side"><div class="stats">'+
+ nums.map(([n,name,action])=>'<button type="button" class="stat" data-action="'+action+'"><strong>'+n+'</strong><span>'+name+'</span></button>').join('')+'</div></div>'+monthTabs(now)+'</section>';
 }
 function dashboard(){
  const month=localDay().slice(0,7);
@@ -726,6 +733,7 @@ app.addEventListener('click',async e=>{
  if(action==='remove-new'){const p=pending.find(x=>x.key===arg);if(p){URL.revokeObjectURL(p.url);pending=pending.filter(x=>x!==p);if(p.path)deletePhoto(p.path).catch(()=>{});drawPending();}return;}
  if(action==='continue'){const l=logs.find(x=>x.id===arg);if(l){editing=null;continuing=l;removedPhotos.clear();go('entry');}return;}
  if(action==='tab'){historyFilters={...historyFilters,status:arg};render();$('[data-action="tab:'+arg+'"]')?.focus({preventScroll:true});return;}
+ if(action==='open-day'){historyFilters=noFilters();historyView='calendar';calDay=arg;calMonth=arg.slice(0,7);go('history');return;}
  if(action==='show'){const today=localDay();historyFilters={...noFilters(),...(arg==='open'?{status:'Open'}:arg==='today'?{start:today,end:today}:{start:monthStart(),end:today})};historyView='list';go('history');return;}
  if(action==='view'){historyView=arg==='calendar'?'calendar':'list';try{localStorage.setItem('dwr.view',historyView)}catch{}if(page!=='history'){historyFilters=noFilters();go('history');return;}render();$('[data-action="view:'+arg+'"]')?.focus({preventScroll:true});return;}
  if(action==='day'||action==='more'){calDay=arg;render();$('.cal-num[data-action="day:'+arg+'"]')?.focus({preventScroll:true});if(action==='more')$('#cal-list').scrollIntoView({block:'nearest'});return;}

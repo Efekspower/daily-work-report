@@ -244,7 +244,6 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 .search{position:relative;min-width:0}.search .nav-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--muted);pointer-events:none}
 .search input{width:100%;border:0;border-radius:8px;background:var(--card);color:var(--ink);padding:0 12px 0 38px}
 .search input::-webkit-search-cancel-button{cursor:pointer}
-.theme-box{width:92px;height:38px;border:0;border-radius:8px;color:#fff;font-weight:700;padding:0 26px 0 12px;background:#ffffff26 linear-gradient(45deg,transparent 50%,#fff 50%) right 16px center/6px 6px no-repeat;background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(-45deg,transparent 50%,#fff 50%);background-size:6px 6px;background-position:right 16px center,right 11px center;background-repeat:no-repeat}
 .bar-title{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pagehead.plain h1,.pagehead.plain .sub{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pagehead.plain.bare{margin:0;height:0}
@@ -332,7 +331,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  .phone-only{display:block!important}.web-only{display:none!important}form.phone-only,.phone-only.search{display:block!important}
  body{overflow-x:clip}.shell{display:block;min-height:100dvh;background:var(--page)}
  .appbar,.shell.bound .appbar{position:sticky;top:0;height:calc(60px + env(safe-area-inset-top));min-height:0;padding:env(safe-area-inset-top) 12px 0;gap:8px;background:var(--dark);border:0;z-index:20}
- .search{flex:1}.search input{height:36px;font-size:16px}.theme-box{display:none}.bar-title{flex:1}
+ .search{flex:1}.search input{height:36px;font-size:16px}.bar-title{flex:1}
  .appbar .back,.shell.bound .appbar .back{width:40px;height:40px;display:grid;place-items:center;border:0;background:none;color:#fff;border-radius:8px;padding:0;margin-left:-8px;flex:none}.appbar .back .nav-icon{width:22px;height:22px}
  .shell.bound .pill{background:var(--good-bg);color:var(--good);font-size:12px}.shell.bound .ring{background:conic-gradient(var(--good) var(--p,0%),#a9cdb9 0)}
  .main,.shell.bound .main{padding:0 0 calc(62px + env(safe-area-inset-bottom))}
@@ -400,3 +399,23 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 /* Short one-line rows on Me: Guide (phone) and Colour theme (last). */
 .theme-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.theme-row h2{margin:0;white-space:nowrap}
 @media screen and (max-width:899px){.card.form-section.slim{padding-top:4px;padding-bottom:4px}.slim .mini-item{border:0;min-height:40px;padding:0}.theme-row h2{font-size:12px}.theme-row .theme-pick label{padding:0 9px;gap:6px;min-height:34px;height:34px}.theme-row .theme-pick{height:auto;min-height:0}}
+
+/* ---- Home header on a computer: one piece, with this month as index tabs standing on the white page ---- */
+.login-footer{color:#ffffffb8}
+@media screen and (min-width:900px){
+ .bar-date{margin-right:auto;font-size:14px;color:#ffffffd9;white-space:nowrap}
+ .shell.has-banner .appbar{display:none}
+ .banner{grid-area:1/2/3/3;height:150px;padding:20px 32px 0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto;gap:0 32px;align-items:start}
+ .banner .tri,.banner .fade{display:none}
+ .banner-day{display:grid;gap:3px}.banner-day strong{font-size:24px;line-height:1.2;letter-spacing:-.01em}.banner-day span{font-size:13px;color:#ffffffc9}
+ .banner .stats{gap:0}.banner .stat{padding:0 22px;border-radius:0}.banner .stat+.stat{border-left:1px solid #ffffff2e}.banner .stat:last-child{padding-right:0}
+ .month-tabs{grid-column:1/-1;align-self:end;display:grid;grid-template-columns:repeat(var(--days),minmax(0,1fr));gap:4px;align-items:end}
+ .month-tabs button{height:26px;border:0;border-radius:6px 6px 0 0;background:none;color:#ffffffc4;font-size:12px;line-height:1;padding:0;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+ .month-tabs .later{color:#ffffff94}
+ .month-tabs .has{background:var(--card);color:var(--ink);font-weight:700}.month-tabs .n2{height:32px}.month-tabs .n3{height:38px}.month-tabs .n4{height:44px}
+ .month-tabs button:not(.has):hover{background:#ffffff26;color:#fff}.month-tabs .has:hover{background:var(--soft)}
+ .month-tabs .now{box-shadow:inset 0 3px 0 var(--mark);font-weight:700}.month-tabs .now:not(.has){background:#ffffff26;color:#fff}
+ .month-tabs button:focus-visible{outline-offset:-3px}
+}
+@media screen and (min-width:900px) and (max-width:1050px){.banner-day strong{font-size:18px}.banner .stat{padding:0 14px}.month-tabs{gap:2px}}
+:root{--mark:#F2B544}
