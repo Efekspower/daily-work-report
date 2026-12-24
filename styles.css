@@ -500,5 +500,5 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  .rep-print{flex:1;margin:0}.rep-print .btn{width:100%}.rep-print .muted{display:none}
 }
 /* Daily quote sits right under the Recent activities title, in smaller text than the title. */
-.quote{margin:0 0 10px;padding:0 0 0 12px}.quote blockquote{font-size:13px;font-weight:500;line-height:1.4}.quote figcaption{margin-top:2px;font-size:12px}
+.quote{margin:0 0 10px;padding:0;border:0}.quote blockquote{font-size:13px;font-weight:500;line-height:1.4}.quote figcaption{margin-top:2px;font-size:12px}
 @media screen and (max-width:899px){.quote{margin-top:2px}.quote blockquote{font-size:12px}.quote figcaption{font-size:11px}}
