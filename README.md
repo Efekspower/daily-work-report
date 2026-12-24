@@ -1,4 +1,4 @@
-# Daily Work Report v1.12 — GitHub Pages deployment
+# Daily Work Report v1.13 — GitHub Pages deployment
 
 This web app is configured with the dedicated Daily-Work-Report Supabase project. It does not connect to Inventory QR.
 
@@ -33,7 +33,7 @@ Set the Site URL in the project's Authentication URL configuration to the exact 
 
 ## Releasing a change
 
-Raise the `?v=` number on all four files in `index.html`. Browsers keep files for 10 minutes; the new number makes every device load the new version. Settings shows the version in use.
+Raise the `?v=` number on all four files in `index.html`. Browsers keep files for 10 minutes; the new number makes every device load the new version. The Me page shows the version in use.
 
 ## Development
 
