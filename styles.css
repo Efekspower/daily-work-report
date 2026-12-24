@@ -160,3 +160,21 @@
 
 /* iPhones zoom the page when a box with text under 16px is tapped, which pushes the tabs off the screen. */
 @media(max-width:700px){input,select,textarea,.photo .photo-caption{font-size:16px!important}.insp-item,.insp-finds input{scroll-margin:70px 0 90px}}
+
+/* Inspection guide: the steps in order, side by side on a computer and stacked on a phone. */
+.insp-hub-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#guide-insp{scroll-margin-top:16px}
+.guide-steps{list-style:none;margin:6px 0 4px;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.guide-steps li{border:1px solid var(--line);border-radius:10px;background:#f6f9f8;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-content:start;align-items:center}
+.guide-steps b{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:.86rem}
+.guide-steps span{grid-column:1/-1;color:#445a60;font-size:.88rem;line-height:1.45}
+@media(max-width:1100px){.guide-steps{grid-template-columns:1fr}.guide-steps span{grid-column:2}}
+
+/* Guide chart: how the pages connect. */
+.map-wrap{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px 40px;align-items:center;margin-top:12px}
+.map{width:100%;height:auto;display:block}.map.half{max-width:240px;margin:auto}
+.map rect{fill:#f6f9f8;stroke:#cbd8d5}.map .job rect{fill:#e1f2e8;stroke:#7fb79f}.map .insp rect{fill:#e4eef4;stroke:#8fb0c4}.map .out rect{fill:#fff;stroke:var(--accent)}
+.map text{text-anchor:middle;fill:var(--ink)}.map .mt{font-size:13px;font-weight:700}.map .ms{font-size:11.5px;fill:#445a60}
+.map .ml{fill:none;stroke:#7b8f94;stroke-width:1.4}.map .ml.auto{stroke:var(--accent);stroke-width:3}
+.map-notes{margin:0;display:grid;gap:14px}.map-notes dt{font-weight:700}.map-notes dd{margin:3px 0 0;color:#445a60;line-height:1.5;max-width:62ch}
+@media(max-width:900px){.map-wrap{grid-template-columns:1fr}.map{max-width:440px;margin:auto}}

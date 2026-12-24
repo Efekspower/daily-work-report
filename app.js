@@ -209,7 +209,7 @@ function inspHub(){
   const list=inspOf(kind),cur=list.find(x=>x.month===month),last=list[0],d=inspForms[kind]?.details||{},machine=[d.brand,d.model,d.id_no].filter(Boolean).join(' ');
   return '<section class="card insp-card"><div class="insp-card-head"><h2>'+esc(t.name)+'</h2>'+(cur?inspBadge(cur):'<span class="status pending">Not done</span>')+'</div><p class="sub">'+esc(t.machine?machine||'Machine details not set':'Whole warehouse')+'</p><dl><div><dt>'+esc(monthName(month))+'</dt><dd>'+(cur?esc(formatDate(cur.inspection_date)):'Not started')+'</dd></div><div><dt>Last saved</dt><dd>'+(last?esc(monthName(last.month)):'None yet')+'</dd></div><div><dt>Checklist</dt><dd>'+t.items.length+' items</dd></div></dl><div class="insp-card-actions">'+button(cur?'Open this month':'New inspection',cur?'insp-open:'+cur.id:'insp-new:'+kind,cur?'secondary':'primary',cur?'':'plus')+button('Past records','insp-kind:'+kind)+'</div></section>';
  }).join('');
- shell(header('Inspection','Choose an inspection.','<span class="badge-private">Private: 2 users only</span>')+'<div class="insp-hub">'+cards+'</div>');
+ shell(header('Inspection','Choose an inspection.','<div class="insp-hub-top"><span class="badge-private">Private: 2 users only</span>'+button('How to use','insp-guide','secondary compact','guide')+'</div>')+'<div class="insp-hub">'+cards+'</div>');
 }
 function inspection(){
  if(!inspTypes[inspKind]){inspHub();return;}
@@ -483,12 +483,44 @@ function reports(){
  shell(header('Reports','Preview a report and print or save it as an A4 PDF.',actions)+'<section class="card no-print"><div class="card-title"><h2>Report period</h2></div><div class="action-group" style="margin-bottom:14px">'+button('Today','report:daily')+button('This week','report:weekly')+button('This month','report:monthly')+'</div><form id="report-filter" class="filter">'+field('From','start',f.start,'date','required')+field('To','end',f.end,'date','required')+'<div class="project">'+sel('Project','project',projectNames(),f.project,'All projects')+'</div><label class="check"><input type="checkbox" name="includePhotos" '+(f.includePhotos?'checked':'')+'> Include photos</label><div class="filter-actions"><button class="btn secondary" type="submit">Update preview</button></div></form><p class="muted">Print / Save PDF uses your phone or browser’s print dialog. Choose Save as PDF, or select a connected printer.</p></section>'+
  paper('<article class="report-paper" id="print-report"><header class="report-head"><div><h2>'+title+'</h2><p>'+esc(profile.company||'Engineering work log')+'</p></div><div><strong>'+esc(period)+'</strong><p>'+esc(f.project||'All projects')+'</p></div></header><div style="display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap"><div><strong>Prepared by:</strong> '+esc(profile.full_name||session?.user?.email||'Demo user')+(profile.position?'<div>'+esc(profile.position)+'</div>':'')+'</div><div><strong>Total activities:</strong> '+rows.length+'<div><strong>Completed:</strong> '+rows.filter(l=>l.status==='Completed').length+'</div></div></div>'+(rows.length?reportRows:'<div class="empty">No activities in the selected report period.</div>')+'<footer class="report-foot">Generated '+esc(formatDate(localDay()))+' · Daily Work Report'+(demo?' · SAMPLE DATA':'')+'</footer></article>'));
 }
+// Chart at the top of the Guide: how the pages feed each other. Accounts without Inspection see the job side only.
+function guideMap(){
+ const all=canInspect(),box=(x,y,w,title,sub,cls='')=>'<g class="'+cls+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+(sub?52:36)+'" rx="8"/><text class="mt" x="'+(x+w/2)+'" y="'+(y+(sub?22:23))+'">'+title+'</text>'+(sub?'<text class="ms" x="'+(x+w/2)+'" y="'+(y+39)+'">'+sub+'</text>':'')+'</g>',line=(d,cls='')=>'<path class="ml '+cls+'" d="'+d+'" marker-end="url(#map-arrow)"/>';
+ const jobs=box(8,84,152,'New job entry','You type the work','job')+line('M84 136V177')+box(8,184,152,'Job history','List and calendar','job')+line('M43 236V277')+line('M125 236V277')+box(8,284,70,'Home','Totals','out')+box(90,284,70,'Reports','PDF','out')+line('M125 384V343')+box(8,384,152,'Settings','Your name on reports');
+ const insp=box(200,84,152,'New inspection','3 monthly checklists','insp')+line('M276 136V177')+box(200,184,152,'Past records','One for each month','insp')+line('M276 236V277')+box(200,284,152,'Inspection form','Print and sign','out')+line('M200 210H167','auto');
+ const svg='<svg class="map'+(all?'':' half')+'" viewBox="0 0 '+(all?360:168)+' 444" role="img" aria-label="Flow chart. Sign in, then add a job entry'+(all?' or an inspection. A saved inspection also adds a job to Job history':'')+'. Job history feeds Home and Reports."><defs><marker id="map-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="context-stroke" stroke-width="1.4"/></marker></defs>'+box(all?120:24,8,120,'Sign in','')+(all?line('M180 44V62H84V77')+line('M180 44V62H276V77'):line('M84 44V77'))+jobs+(all?insp:'')+'</svg>';
+ const say=[['Job entry','Every job you add is kept in Job history. Home and Reports are made from it, so you never type the same work twice.'],...(all?[['Inspection','Each saved inspection is kept in Past records, where you print the form for signatures.'],['The link between them','When you save an inspection, the app adds one job to Job history by itself. This is the thick arrow.']]:[]),['Reports','Choose a day, week or month, then print it or save it as a PDF. Your name and company come from Settings.'],['Phone and computer','Records are stored online under your login, so both show the same after you save.']];
+ return '<section class="card guide"><h2>How everything connects</h2><div class="map-wrap">'+svg+'<dl class="map-notes">'+say.map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+'</dl></div></section>';
+}
+// Guide for the Inspection tab, shown only to accounts that have the tab.
+function inspGuide(row,table){
+ const step=(n,title,text)=>'<li><b>'+n+'</b><strong>'+title+'</strong><span>'+text+'</span></li>',tag=(text,cls)=>'<span class="status '+cls+'">'+text+'</span>';
+ return '<section class="card guide" id="guide-insp"><h2>5. Inspection</h2><p>Three inspections, each done once a month: forklift, generator set and warehouse. Only approved accounts see this tab.</p>'+
+ '<ol class="guide-steps">'+step(1,'Start','Open Inspection and press New inspection on the card you need.')+step(2,'Answer','Choose a result for every item. Write a remark for any problem.')+step(3,'Add photos','Forklift and generator only. Type a short description under each photo.')+step(4,'Save','Press Save inspection at the end of the form.')+step(5,'Print and sign','Press Print / PDF, then sign the paper by hand.')+'</ol>'+
+ '<h3>Which result to choose</h3>'+table(['Forklift, generator','Warehouse','Use it when'],[
+  row('√ OK','Yes','The item is good. For a leak item, √ OK means there is no leak.'),
+  row('X Not OK','No','There is a problem. Always write what is wrong in Remarks.'),
+  row('N/A','N/A','The machine or warehouse does not have this item.')])+
+ '<h3>Filling in the form</h3>'+table(['Part','What to do'],[
+  row('Quantity','It is fixed. Click the number only if it changed this month. A dash means no quantity.'),
+  row('Problem found','Forklift and generator: write it in Remarks and add a photo. Warehouse: add it under <strong>Findings and corrective actions</strong> with who will fix it and by when. Change it to Closed when it is fixed.'),
+  row('Photos','Up to 5 for the forklift and 6 for the generator. Photos are kept only after you save.'),
+  row('Sign-off','Names and positions are copied from last month. Check them, then fill in the dates.'),
+  row('Not finished?','Your answers stay on this device as a draft. You can also save now and open it again later.')])+
+ '<h3>What the card shows</h3>'+table(['Label','Meaning'],[
+  row(tag('Not done','pending'),'Nothing is saved for this month yet.'),
+  row(tag('5 items left','in-progress'),'Saved, but some items have no answer.'),
+  row(tag('2 items not OK','in-progress'),'Finished, with problems to fix.'),
+  row(tag('All OK','completed'),'Finished with no problem. The warehouse card says No open actions.')])+
+ '<h3>Print old reports</h3><p>Press <strong>Past records</strong> on a card, choose the month and year, then <strong>Print report</strong>. Choose <strong>All saved months</strong> to print the whole year.</p>'+
+ '<h3>Job history</h3><p>A saved inspection is added to the Job history of the person who created it, so do not add it again as a new job. Editing the inspection updates that job.</p></section>';
+}
 function guide(){
  const row=(...cells)=>'<tr>'+cells.map((c,i)=>i?'<td>'+c+'</td>':'<th scope="row">'+c+'</th>').join('')+'</tr>';
  const table=(heads,rows)=>'<div class="table-wrap"><table class="guide-table"><thead><tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
  const names=Object.entries(logs.reduce((acc,l)=>{if(l.project)acc[l.project]=(acc[l.project]||0)+1;return acc},{})).sort((a,b)=>a[0].localeCompare(b[0]));
- shell(header('Guide','How to fill in job entries so every report stays consistent.')+
- '<section class="card guide"><h2>1. Status</h2><p>Choose the status that was true at the end of that work day.</p>'+
+ shell(header('Guide','How to fill in job entries so every report stays consistent.',canInspect()?button('Inspection guide','insp-guide','secondary','inspect'):'')+
+ guideMap()+'<section class="card guide"><h2>1. Status</h2><p>Choose the status that was true at the end of that work day.</p>'+
  table(['Status','Use it when','Progress'],[
   row(labelStatus('Pending'),'The job has not started. Fill in <strong>Pending due to</strong>, e.g. schedule not confirmed.','Set to 0%'),
   row(labelStatus('In progress'),'Work has started but is not finished.','Your estimate, e.g. 50%'),
@@ -513,7 +545,7 @@ function guide(){
   row('See a day','Tap the day. Its jobs appear below the calendar.'),
   row('Add a job','Tap the day, then <strong>New job entry</strong>. The date is filled in.'),
   row('Open a job','Tap its title, or the pencil in the list below.'),
-  row('Striped job','The job was on hold that day, so no work was done on it.')])+(canInspect()?'<section class="card guide"><h2>5. Inspection</h2><p>Three monthly inspections: forklift, generator set and warehouse. Only approved accounts see this tab. Each saved inspection is also added to Job history.</p>'+table(['To do this','How'],[row('Start the month','Open <strong>Inspection</strong>, find the card you need, then <strong>New inspection</strong>. Each one is done once a month.'),row('Tick the items','Choose <strong>Yes</strong>, <strong>No</strong> or <strong>N/A</strong> for every item. The forklift and generator forms use <strong>√ OK</strong>, <strong>X Not OK</strong> and <strong>N/A</strong>.'),row('Record a problem','Forklift and generator: write it in Remarks and add a photo. Warehouse: add it under <strong>Findings and corrective actions</strong>, with who will fix it and by when. Set it to Closed when it is done.'),row('Print','In the inspection list, choose the month and year, then press <strong>Print report</strong>. Choose All saved months to print the whole year. Inside a form, press <strong>Print / PDF</strong>. The page looks like your paper form, ready for signatures.')])+'</section>':'')+'');
+  row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):''));
 }
 function settings(){shell(header('Settings','Manage your report identity and account.')+'<section class="card"><div class="card-title"><h2>Report identity</h2></div><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section><section class="card" style="margin-top:16px"><h2>Account</h2><p class="sub">'+esc(session?.user?.email||'Local sample demo')+'</p><div class="form-actions" style="justify-content:flex-start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted" style="margin-top:14px">App version '+esc(version)+'</p>':'')+'</section>');}
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
@@ -602,6 +634,7 @@ app.addEventListener('click',async e=>{
  try{
  if(action==='demo'){demoStart();return;}
  if(action==='go'){if(mayLeave()){if(arg==='inspection')inspKind=null;go(arg);}return;}
+ if(action==='insp-guide'){if(page!=='guide')go('guide');$('#guide-insp')?.scrollIntoView({block:'start'});return;}
  if(action==='insp-kind'){if(mayLeave()){inspKind=arg;inspId=null;go('inspection');}return;}
  if(action==='retry'){await start();return;}
  if(action==='discard-draft'){if(!confirm('Discard this draft? The text cannot be recovered.'))return;dropDraft(draftId);removedPhotos.clear();if(draftId!==editing?.id)editing=null;render();return;}
