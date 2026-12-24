@@ -647,7 +647,10 @@ app.addEventListener('click',async e=>{
  const [action,...restAction]=target.dataset.action.split(':');const arg=restAction.join(':');
  try{
  if(action==='demo'){demoStart();return;}
- if(action==='go'){if(mayLeave()){if(arg==='inspection')inspKind=null;go(arg);}return;}
+ if(action==='go'){if(mayLeave()){if(arg==='inspection')inspKind=null;
+  // Opening Job history from the menu starts fresh. Cancel or Back from a job entry keeps the search.
+  if(arg==='history'&&(page!=='entry'||target.closest('.mobile-nav,.sidebar'))){historyFilters={q:'',start:'',end:'',project:'',status:'',category:''};try{historyView=localStorage.getItem('dwr.view')==='calendar'?'calendar':'list';}catch{}}
+  go(arg);}return;}
  if(action==='insp-guide'){if(page!=='guide')go('guide');$('#guide-insp')?.scrollIntoView({block:'start'});return;}
  if(action==='insp-kind'){if(mayLeave()){inspKind=arg;inspId=null;go('inspection');}return;}
  if(action==='retry'){await start();return;}
