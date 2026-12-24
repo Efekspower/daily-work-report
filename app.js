@@ -411,13 +411,19 @@ const field=(label,name,value='',type='text',attrs='')=>'<div class="field"><lab
 const sel=(label,name,options,value='',placeholder=null)=>'<div class="field"><label for="'+name+'">'+esc(label)+'</label><select id="'+name+'" name="'+name+'">'+selectOptions(options,value,placeholder)+'</select></div>';
 const area=(label,name,value='',placeholder='')=>'<div class="field span2"><label for="'+name+'">'+esc(label)+'</label><textarea id="'+name+'" name="'+name+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
 function filtered(f){const q=(f.q||'').trim().toLowerCase();return logs.filter(l=>(!f.start||l.job_date>=f.start)&&(!f.end||l.job_date<=f.end)&&(!f.project||l.project===f.project)&&(!f.status||l.status===f.status)&&(!f.category||l.category===f.category)&&(!q||[l.title,l.project,l.location,l.description,l.findings,l.follow_up,l.category,l.hold_reason,l.job_no].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.job_date.localeCompare(a.job_date)||b.created_at.localeCompare(a.created_at));}
-const calMarks={Completed:['completed','m3 8.5 3.2 3L13 5'],'In progress':['in-progress','M3 8h.01M8 8h.01M13 8h.01'],Blocked:['blocked','M5.5 4v8M10.5 4v8'],Pending:['pending','M8 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z'],'On hold':['on-hold','M5.5 4v8M10.5 4v8']};
+const calMarks={Completed:['completed','m3 8.5 3.2 3L13 5'],'Completed later':['completed later','M3 8h10M9 4l4 4-4 4'],Continued:['continued','M3 8h10M9 4l4 4-4 4'],'In progress':['in-progress','M3 8h.01M8 8h.01M13 8h.01'],Blocked:['blocked','M5.5 4v8M10.5 4v8'],Pending:['pending','M8 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z'],'On hold':['on-hold','M5.5 4v8M10.5 4v8']};
 const calIcon=name=>'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+calMarks[name][1]+'"/></svg>';
 const addDays=(day,n)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+// Like the lists: an earlier day of a continued job shows that it went on. A blocked day stays, because its waiting days follow it.
+function calName(l){
+ const all=thread(l),last=all.at(-1);if(l.status==='Completed'||l.status==='Blocked'||!last||last.id===l.id)return l.status;
+ return last.status==='Completed'?'Completed later':'Continued';
+}
+const calTitle=x=>{const last=thread(x.l).at(-1);return x.l.title+' ('+(x.name==='Completed later'?'completed '+formatDate(last.job_date):x.name)+')';};
 // Jobs by day, plus the idle days of a blocked job (until work resumes, or until today).
 function calendarItems(rows){
  const days={},add=(day,item)=>(days[day]=days[day]||[]).push(item);
- for(const l of rows.slice().sort((a,b)=>a.created_at.localeCompare(b.created_at)))add(l.job_date,{l,name:l.status});
+ for(const l of rows.slice().sort((a,b)=>a.created_at.localeCompare(b.created_at)))add(l.job_date,{l,name:calName(l)});
  for(const l of rows.filter(x=>x.status==='Blocked')){
   const next=thread(l).find(x=>x.job_date>l.job_date),last=next?addDays(next.job_date,-1):localDay();
   if(thread(l).filter(x=>x.job_date===l.job_date).at(-1).id!==l.id)continue;
@@ -434,7 +440,7 @@ function calendar(rows){
   const day=addDays(start,i),inside=day.startsWith(calMonth),list=inside?items[day]||[]:[],shown=list.length>3?2:3;
   grid+='<div class="cal-day'+(inside?'':' outside')+(day===today?' today':'')+(inside&&day===calDay?' selected':'')+'"'+(inside?' data-action="day:'+day+'"':'')+'>'+
   (inside?'<button type="button" class="cal-num" data-action="day:'+day+'" aria-pressed="'+(day===calDay)+'" aria-label="'+formatDate(day)+', '+list.length+(list.length===1?' job':' jobs')+'">'+Number(day.slice(8))+'</button>':'<span class="cal-num">'+Number(day.slice(8))+'</span>')+
-  list.slice(0,shown).map(x=>'<button type="button" class="cal-job '+calMarks[x.name][0]+'" data-action="edit:'+esc(x.l.id)+'" title="'+esc(x.l.title+' ('+x.name+')')+'" aria-label="'+esc(x.l.title+', '+x.name)+'">'+calIcon(x.name)+'<span>'+esc(x.l.title)+'</span></button>').join('')+
+  list.slice(0,shown).map(x=>'<button type="button" class="cal-job '+calMarks[x.name][0]+'" data-action="edit:'+esc(x.l.id)+'" title="'+esc(calTitle(x))+'" aria-label="'+esc(calTitle(x))+'">'+calIcon(x.name)+'<span>'+esc(x.l.title)+'</span></button>').join('')+
   (list.length>shown?'<button type="button" class="cal-more" data-action="more:'+day+'">+'+(list.length-shown)+' more</button>':'')+
   '<div class="cal-dots" aria-hidden="true">'+list.slice(0,4).map(x=>'<i class="'+calMarks[x.name][0]+'"></i>').join('')+'</div></div>';
  }
@@ -445,7 +451,7 @@ function calendar(rows){
  (chosen.length?chosen.map(x=>x.name==='On hold'?'<article class="log-row"><div class="log-icon">'+ic('log')+'</div><div><div class="log-title">'+esc(x.l.title)+jobNo(x.l)+'</div><div class="log-meta">'+esc(waitText(x.l,' since '+formatDate(x.l.job_date)))+'</div></div><div class="row-actions"><span class="status blocked">On hold</span><button type="button" class="icon-btn" title="Edit job" aria-label="Edit '+esc(x.l.title)+'" data-action="edit:'+esc(x.l.id)+'">'+ic('edit')+'</button></div></article>':logRow(x.l)).join(''):'<p class="muted">'+(calDay.startsWith(calMonth)?'No jobs on this day. New job entry will use this date.':'Tap a day to see its jobs.')+'</p>')+'</div></div>';
 }
 function history(){
- const f=historyFilters,cal=historyView==='calendar',rows=filtered(cal?{...f,start:'',end:''}:f).filter(l=>cal||!f.status||f.status==='Completed'||isOpen(l)),active=[f.q,f.project,f.status,f.category].filter(Boolean).length;
+ const f=historyFilters,cal=historyView==='calendar',rows=filtered(cal?{...f,start:'',end:''}:f).filter(l=>!f.status||f.status==='Completed'||isOpen(l)||cal&&l.status==='Blocked'),active=[f.q,f.project,f.status,f.category].filter(Boolean).length;
  const toggle='<div class="view-switch" role="group" aria-label="View">'+[['list','List'],['calendar','Calendar']].map(([id,text])=>'<button type="button" data-action="view:'+id+'" aria-pressed="'+(historyView===id)+'">'+text+'</button>').join('')+'</div>';
  const form='<form id="history-filter" class="filter"><div class="wide">'+field('Search','q',f.q,'search','placeholder="Job ID, title, findings…"')+'</div><div class="project">'+sel('Project','project',projectNames(),f.project,'All projects')+'</div>'+(cal?'':field('From','start',f.start,'date')+field('To','end',f.end,'date'))+sel('Status','status',statuses,f.status,'All statuses')+sel('Category','category',categories,f.category,'All categories')+'<div class="filter-actions"><button class="btn primary" type="submit">Apply filters</button>'+button('Reset','reset-history')+'</div></form>';
  shell(header('Job history','Add, find and update your daily work logs.','<div class="head-actions">'+toggle+button('New job entry','new','primary','plus')+'</div>')+'<section class="card">'+
@@ -559,6 +565,7 @@ function guide(){
   row('See a day','Tap the day. Its jobs appear below the calendar.'),
   row('Add a job','Tap the day, then <strong>New job entry</strong>. The date is filled in.'),
   row('Open a job','Tap its title, or the pencil in the list below.'),
+  row('Arrow on a job','The job went on after that day. Green means it is completed now. Grey means it is not finished yet.'),
   row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):''));
 }
 function settings(){shell(header('Settings','Manage your report identity and account.')+'<section class="card"><div class="card-title"><h2>Report identity</h2></div><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section><section class="card" style="margin-top:16px"><h2>Account</h2><p class="sub">'+esc(session?.user?.email||'Local sample demo')+'</p><div class="form-actions" style="justify-content:flex-start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted" style="margin-top:14px">App version '+esc(version)+'</p>':'')+'</section>');}
