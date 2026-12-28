@@ -32,7 +32,7 @@ const icons={
 const ic=n=>'<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[n]||icons.log)+'</svg>';
 const navItems=[['dashboard','Home'],['history','Job history'],['report','Reports'],['inspection','Inspection'],['guide','Guide'],['settings','Me']];
 const statuses=['Pending','In progress','Completed','Blocked'];
-const categories=['Inspection','Maintenance','Project execution','Engineering','Procurement','Inventory','Documentation','Meeting','Safety','Other'];
+const categories=['Inspection','Maintenance','Project execution','Engineering','Procurement','Inventory','Documentation','Meeting','Safety','Housekeeping','Other'];
 const formatDate=v=>{if(!v)return '—';const d=new Date(v+'T12:00:00+08:00');return Number.isNaN(d.valueOf())?'—':new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kuala_Lumpur'}).format(d)};
 const localDay=()=>new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Kuala_Lumpur'}).format(new Date());
 const monthStart=()=>localDay().slice(0,7)+'-01';
