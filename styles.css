@@ -706,3 +706,4 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen and (max-width:899px){.top .appbar:has(.back) .bar-title{font-size:16px;line-height:22px}} /* inner pages: smaller, so long names fit beside the counter */
 @media screen and (max-width:899px){.top .appbar.no-title{display:none}.top:has(.no-title){box-shadow:none}} /* Me has no title on the phone: it starts with Theme */
 .me-dot{width:11px;height:11px;border-radius:50%;background:var(--main);margin-left:auto;flex:none}.no-net .me-dot{background:none;border:2px solid var(--muted)} /* full while connected, a ring while there is no internet */
+@media screen and (min-width:900px){.login-box{padding:32px}} /* the sign-in panel has an edge now, so it needs space inside */
