@@ -658,10 +658,12 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen and (min-width:900px){.card.theme-row{max-width:760px}}
 @media screen and (max-width:899px){.card.form-section.slim.theme-row{padding-top:9px;padding-bottom:9px}}
 /* Glass uses three colours only, 60/30/10: ice #E2E8F1, navy #1B2C50, orange #FF8A4C (and lighter tints of them).
-   Status is told by the word and by filled, ring or pale marks, so no green, yellow or red is needed. Paper and prints keep their own colours. */
+   Status is told by the word and by filled, ring or pale marks, so no green, yellow or red is needed. The report on screen follows too; prints do not change. */
 @media screen{
  :root[data-theme=glass]{--good:#1B2C50;--good-bg:rgba(27,44,80,.13);--wait:#1B2C50;--wait-bg:rgba(255,138,76,.42);--bad:#1B2C50;--bad-bg:rgba(27,44,80,.20);--danger:#1B2C50}
- [data-theme=glass] .report-paper{--good-bg:#DFF0E6;--good:#17573A;--wait-bg:#FDECCB;--wait:#6B4300;--bad-bg:#F9DCDC;--bad:#8A2020;--danger:#B34040}
+ [data-theme=glass] .report-paper{--ink:#1B2C50;--muted:#36456C;--line:rgba(27,44,80,.16);--box:rgba(27,44,80,.34);--soft:#EDF1F7;--soft2:#F5F7FB;--accent:#1B2C50;color:#1B2C50}
+ [data-theme=glass] .report-paper *{border-color:var(--line)}[data-theme=glass] .report-paper .report-head{border-bottom-color:#1B2C50}
+ [data-theme=glass] .report-paper .status.blocked{background:#1B2C50;color:#fff}
  [data-theme=glass] :is(.btn.danger,.icon-btn.del,.icon-btn[data-action^="delete:"],.error,.demo-banner){border-color:var(--box)}
  [data-theme=glass] :is(.cal-job.blocked,.seg label.n:has(input:checked),.main :not(.log-state)>.status.blocked):not(.report-paper *){background:#1B2C50;color:#fff}
  [data-theme=glass] .cal-job.on-hold{background:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 5px,rgba(27,44,80,.06) 5px 9px)}
@@ -672,7 +674,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  [data-theme=glass] .cal-dots .blocked,[data-theme=glass] .log-state .status.blocked::before{background:#1B2C50;border-radius:2px}
  [data-theme=glass] .shell.bound .pill{background:#E2E8F1;color:#1B2C50}[data-theme=glass] .shell.bound .ring{background:conic-gradient(#FF8A4C var(--p,0%),rgba(27,44,80,.22) 0)}
  [data-theme=glass] .map .job rect{stroke:#1B2C50}
- [data-theme=glass] :is(.status,.cal-job).pending:not(.report-paper *,.log-state *){background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1.5px #FF8A4C}
+ [data-theme=glass] :is(.status,.cal-job).pending:not(.log-state *){background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1.5px #FF8A4C}
  [data-theme=glass] :is(.tabs button,.rep-panel .presets .btn)[aria-pressed=true]{border-bottom-color:#FF8A4C}
  [data-theme=glass] .presets .btn[aria-pressed=true]{border-color:#FF8A4C}
  [data-theme=glass] .nav button.active{box-shadow:inset 3px 0 0 #FF8A4C;border-radius:0 8px 8px 0}
