@@ -48,10 +48,10 @@ let inspections=[],inspForms={},inspId=null,inspKind=null,inspPhotos=[],inspGone
 let historyView='list',calMonth=localDay().slice(0,7),calDay=localDay(),newDate=null;
 try{if(localStorage.getItem('dwr.view')==='calendar')historyView='calendar';}catch{}
 // Colour theme: kept on this device. index.html sets it before the first paint.
-const themes={blue:['Blue','#0D2545'],glass:['Glass','#1B2C50']};
-let theme=themes[document.documentElement.dataset.theme]?document.documentElement.dataset.theme:'blue';document.documentElement.dataset.theme=theme; // a removed theme (Day, Night) becomes Blue
+const themes={glass:['Glass','#1B2C50'],emerald:['Emerald','#0D2D1E'],cobalt:['Cobalt','#162B56'],night:['Night','#111928']};
+let theme=themes[document.documentElement.dataset.theme]?document.documentElement.dataset.theme:'cobalt';document.documentElement.dataset.theme=theme; // a removed theme (Blue, Day) becomes Cobalt
 function setTheme(name){
- theme=themes[name]?name:'blue';document.documentElement.dataset.theme=theme;try{localStorage.setItem('dwr.theme',theme)}catch{}
+ theme=themes[name]?name:'cobalt';document.documentElement.dataset.theme=theme;try{localStorage.setItem('dwr.theme',theme)}catch{}
  const meta=$('meta[name=theme-color]');if(meta)meta.content=themes[theme][1];
  for(const el of document.querySelectorAll('[data-theme-pick]')){el.value=theme;}
 }
@@ -183,7 +183,7 @@ function topbar(bar){
  const searches=inMenu()&&['dashboard','history'].includes(page),listed=page==='history';
  const back=bar?.back||(page==='entry'?'go:history':page==='inspection'&&inspKind?'go:inspection':page==='guide'&&canInspect()?'go:'+guideFrom:'');
  const box='<input type="search" name="q" '+(listed?'form="history-filter" value="'+esc(historyFilters.q)+'"':'')+' placeholder="Search job ID, title, findings…" aria-label="Search jobs" enterkeyhint="search">';
- return '<header class="appbar">'+dayBlock()+(searches?'':(back?'<button type="button" class="back" data-action="'+back+'" aria-label="Back">'+ic('back')+'</button>':'')+'<strong class="bar-title">'+esc(bar?.title||pageTitle)+'</strong>')+
+ return '<header class="appbar'+(page==='settings'?' no-title':'')+'">'+dayBlock()+(searches?'':(back?'<button type="button" class="back" data-action="'+back+'" aria-label="Back">'+ic('back')+'</button>':'')+'<strong class="bar-title">'+esc(bar?.title||pageTitle)+'</strong>')+
  (listed?'<div class="search" role="search">'+ic('search')+box+'</div>':searches?'<form class="search phone-only" id="bar-search" role="search">'+ic('search')+box+'</form>':'')+(bar?.extra||'')+'</header>';
 }
 function shell(content,cls='',bar=null,banner=''){
@@ -676,7 +676,7 @@ function settings(){
  const name=profile.full_name||session?.user?.email||'Demo user',pick='<select id="theme-pick" data-theme-pick aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<option value="'+id+'"'+(id===theme?' selected':'')+'>'+text+'</option>').join('')+'</select>';
  shell(header('Me','Your name, colour theme and account.')+
  '<section class="card form-section slim theme-row"><h2>Theme</h2>'+pick+'</section>'+
- '<section class="card form-section me"><div class="me-top"><button type="button" class="avatar avatar-edit" data-action="edit-me" aria-label="Edit your name, company and position" title="Edit your details">'+esc(name.charAt(0).toUpperCase())+'<span class="badge">'+ic('edit')+'</span></button><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div></div></section>'+
+ '<section class="card form-section me"><div class="me-top"><button type="button" class="avatar avatar-edit" data-action="edit-me" aria-label="Edit your name, company and position" title="Edit your details">'+esc(name.charAt(0).toUpperCase())+'<span class="badge">'+ic('edit')+'</span></button><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div><span class="me-dot" aria-hidden="true"></span></div></section>'+
  '<section class="card form-section"><h2>Report identity</h2><p class="sub">Printed at the top of your reports.</p><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section>'+
  (canInspect()?'<section class="card form-section slim phone-only"><button type="button" class="mini-item" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button></section>':'')+
  '<section class="card form-section"><div class="form-actions start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted app-version">App version '+esc(version)+'</p>':'')+'</section>');
