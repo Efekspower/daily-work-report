@@ -48,8 +48,8 @@ let inspections=[],inspForms={},inspId=null,inspKind=null,inspPhotos=[],inspGone
 let historyView='list',calMonth=localDay().slice(0,7),calDay=localDay(),newDate=null;
 try{if(localStorage.getItem('dwr.view')==='calendar')historyView='calendar';}catch{}
 // Colour theme: kept on this device. index.html sets it before the first paint.
-const themes={glass:['Glass','#1B2C50'],emerald:['Emerald','#0D2D1E'],cobalt:['Cobalt','#162B56'],night:['Night','#111928']};
-let theme=themes[document.documentElement.dataset.theme]?document.documentElement.dataset.theme:'cobalt';document.documentElement.dataset.theme=theme; // a removed theme (Blue, Day) becomes Cobalt
+const themes={emerald:['Emerald','#0D2D1E'],cobalt:['Cobalt','#162B56'],night:['Night','#111928']};
+let theme=themes[document.documentElement.dataset.theme]?document.documentElement.dataset.theme:'cobalt';document.documentElement.dataset.theme=theme; // a removed theme (Blue, Day, Glass) becomes Cobalt
 function setTheme(name){
  theme=themes[name]?name:'cobalt';document.documentElement.dataset.theme=theme;try{localStorage.setItem('dwr.theme',theme)}catch{}
  const meta=$('meta[name=theme-color]');if(meta)meta.content=themes[theme][1];
