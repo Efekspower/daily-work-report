@@ -609,7 +609,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  /* light glass, every panel: white 13%, no blur because only the smooth page colours lie behind, brighter edge at the top and left */
  [data-theme=glass] :is(.main .card,.login-box,.insp-card,.insp-stats .stat,.shortcuts,.guide-index,form>.form-actions){background:rgba(255,255,255,.13);border:1px solid;border-color:rgba(255,255,255,.5) rgba(255,255,255,.18) rgba(255,255,255,.18) rgba(255,255,255,.5);border-radius:18px;box-shadow:0 10px 30px rgba(27,44,80,.10)}
  [data-theme=glass] .card .card,[data-theme=glass] .card form>.form-actions{border:0;border-radius:0;box-shadow:none;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
- [data-theme=glass] :is(.field input,.field select,.field textarea,.insp-item input[type=text],.insp-finds input,.insp-finds select){background-color:rgba(255,255,255,.72)}
+ [data-theme=glass] :is(.field input,.field select,.field textarea,.insp-item input[type=text],.insp-finds input,.insp-finds select){background-color:rgba(255,255,255,.80)}
  [data-theme=glass] :is(.job-filter .filter,.viewer,.photo .photo-caption){background:#F3F7FD}
  [data-theme=glass] .job-filter .filter{box-shadow:0 16px 40px rgba(27,44,80,.24)}
  [data-theme=glass] .jobs th{background:rgba(255,255,255,.34);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
@@ -652,7 +652,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 /* Theme: a dropdown at the top of Me. */
 .theme-row select{width:170px;height:var(--h);padding:0 34px 0 12px;border:1px solid var(--box);border-radius:8px;background-color:var(--card);color:var(--ink)}
 @media screen and (max-width:899px){.theme-row select{height:38px;font-size:16px}.theme-row h2{font-size:14px}}
-@media screen{[data-theme=glass] .theme-row select{background-color:rgba(255,255,255,.72)}}
+@media screen{[data-theme=glass] .theme-row select{background-color:rgba(255,255,255,.80)}}
 .theme-row select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(-45deg,transparent 50%,var(--muted) 50%);background-size:6px 6px;background-position:right 16px center,right 11px center;background-repeat:no-repeat}
 @media screen{.card>.form-actions.start:first-child{margin-top:0;padding-top:0}}
 @media screen and (min-width:900px){.card.theme-row{max-width:760px}}
@@ -679,3 +679,12 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
  [data-theme=glass] .mobile-nav button.active{box-shadow:none;border-radius:0;background:linear-gradient(#FF8A4C,#FF8A4C) top center/32px 3px no-repeat}
  [data-theme=glass] .cal-day.selected{box-shadow:inset 0 0 0 2px #FF8A4C}
 }
+/* Phone pages with a title only (no search box): a shorter header and a larger screen title. */
+@media screen and (max-width:899px){
+ .appbar:has(.bar-title),.shell.bound .appbar:has(.bar-title){height:52px;padding:2px 16px 8px}
+ .top .bar-title{font-size:20px;line-height:26px;letter-spacing:-.01em}
+}
+.avatar-edit{position:relative;border:0;padding:0;font-family:inherit}
+.avatar-edit .badge{position:absolute;right:-4px;bottom:-3px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--dark);color:#fff;border:2px solid var(--solid,var(--card))}
+.avatar-edit .badge .nav-icon{width:11px;height:11px;margin:0;color:#fff}
+@media screen and (max-width:899px){.top .appbar:has(.back) .bar-title{font-size:16px;line-height:22px}} /* inner pages: smaller, so long names fit beside the counter */
