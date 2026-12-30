@@ -11,6 +11,7 @@ function acceptableKey(value){
 const configured=base.startsWith('https://')&&acceptableKey(key);
 const app=$('#app'), toast=$('#toast');
 const icons={
+ install:'<path d="M12 3v11m-4-4 4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
  back:'<path d="M19 12H5m6-6-6 6 6 6"/>',
  inspect:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8.5 9.5 1.5 1.5 3-3M8 16h8"/>',
  dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -48,7 +49,7 @@ let inspections=[],inspForms={},inspId=null,inspKind=null,inspPhotos=[],inspGone
 let historyView='list',calMonth=localDay().slice(0,7),calDay=localDay(),newDate=null;
 try{if(localStorage.getItem('dwr.view')==='calendar')historyView='calendar';}catch{}
 // Colour theme: kept on this device. index.html sets it before the first paint.
-const themes={blue:['Blue','#0D2545'],day:['Day','#40152A'],night:['Night','#2A313B']};
+const themes={blue:['Blue','#0D2545'],day:['Day','#40152A'],night:['Night','#2A313B'],glass:['Glass','#1C2A3E']};
 let theme=themes[document.documentElement.dataset.theme]?document.documentElement.dataset.theme:'blue';
 function setTheme(name){
  theme=themes[name]?name:'blue';document.documentElement.dataset.theme=theme;try{localStorage.setItem('dwr.theme',theme)}catch{}
@@ -64,7 +65,7 @@ const reportPresets={daily:()=>[localDay(),localDay()],weekly:()=>[weekStart(),l
 let toastTimer;
 function tell(message){toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),4200);}
 function setSession(data){session={...data,expires_at:data.expires_at||Math.floor(Date.now()/1000)+(data.expires_in||3600)};if(configured)localStorage.setItem(sessionKey,JSON.stringify(session))}
-function clearSession(){session=null;for(const url of photoUrls.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);photoUrls.clear();if(configured)localStorage.removeItem(sessionKey)}
+function clearSession(){session=null;dropCopies();setFromCopy(false);for(const url of photoUrls.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);photoUrls.clear();if(configured)localStorage.removeItem(sessionKey)}
 // A lost connection must never look like a rejected login: only the server can end a session.
 class ConnectionError extends Error{constructor(message='No connection. Check your signal and try again.'){super(message);this.name='ConnectionError';}}
 async function send(url,options={},timeout=30000){
@@ -84,12 +85,49 @@ async function fetchJobs(){
 }
 async function loadData(){
  if(demo)return;
- const all=await fetchJobs();lastUpdate=new Date();
- logs=all;inspections=[];inspForms={};inspAllowed=false;
+ // Everything is collected first and swapped in at the end, because the offline copy may be on screen meanwhile.
+ const all=await fetchJobs(),at=new Date();let allowed=false,done=[],forms={};
  // The database says whether this account may use Inspection; any failure means no.
- try{inspAllowed=(await request('/rest/v1/rpc/dwr_can_inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}))===true;}catch{}
- if(inspAllowed){try{const r=await rest('inspections','select=*&order=month.desc&limit=400');if(Array.isArray(r))inspections=r;const f=await rest('inspection_forms','select=*');if(Array.isArray(f))inspForms=Object.fromEntries(f.map(x=>[x.kind,x]));}catch{}}
- const p=await rest('profiles','select=*&limit=1');profile=p?.[0]||{user_id:session.user.id,full_name:'',company:'',position:''};
+ try{allowed=(await request('/rest/v1/rpc/dwr_can_inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}))===true;}catch{}
+ if(allowed){try{const r=await rest('inspections','select=*&order=month.desc&limit=400');if(Array.isArray(r))done=r;const f=await rest('inspection_forms','select=*');if(Array.isArray(f))forms=Object.fromEntries(f.map(x=>[x.kind,x]));}catch{}}
+ const p=await rest('profiles','select=*&limit=1');
+ logs=all;lastUpdate=at;inspAllowed=allowed;inspections=done;inspForms=forms;profile=p?.[0]||{user_id:session.user.id,full_name:'',company:'',position:''};
+ setFromCopy(false);keepCopy();
+}
+// Offline copy: the last loaded records, kept on this device so they can be read without internet. Signing out deletes it.
+const copyPrefix='dwr.copy.';
+let fromCopy=false;
+function dropCopies(){try{for(const k of Object.keys(localStorage))if(k.startsWith(copyPrefix))localStorage.removeItem(k)}catch{}}
+function keepCopy(){
+ if(demo||!session?.user?.id||fromCopy)return;
+ const store=data=>localStorage.setItem(copyPrefix+session.user.id,JSON.stringify({at:(lastUpdate||new Date()).toISOString(),profile,...data}));
+ const newest=[...logs].sort((a,b)=>b.job_date.localeCompare(a.job_date));
+ try{store({logs:newest.slice(0,500),inspAllowed,inspections,inspForms});}
+ catch{dropCopies();try{store({logs:newest.slice(0,100)});}catch{dropCopies();}} // little space left: jobs only
+}
+function useCopy(){
+ let c=null;try{c=JSON.parse(localStorage.getItem(copyPrefix+session?.user?.id)||'null')}catch{}
+ if(!Array.isArray(c?.logs))return false;
+ logs=c.logs;profile=c.profile||{};inspAllowed=!!c.inspAllowed;inspections=c.inspections||[];inspForms=c.inspForms||{};lastUpdate=new Date(c.at);setFromCopy(true);return true;
+}
+function setFromCopy(on){fromCopy=on;showNet();}
+// One line that says there is no internet, for as long as that is true.
+function showNet(){
+ const off=!demo&&!!session&&!waitingForSignal&&(fromCopy||!navigator.onLine);let bar=$('#net');document.body.classList.toggle('no-net',off);
+ if(!off){bar?.remove();return;}
+ if(!bar){bar=document.createElement('div');bar.id='net';bar.setAttribute('role','status');document.body.append(bar);bar.addEventListener('click',e=>{if(e.target.closest('button'))reconnect(true);});}
+ const when=lastUpdate?new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'}).format(lastUpdate):'';
+ bar.innerHTML='<span><strong>No internet.</strong> Showing your records'+(when?' from '+esc(when):'')+'. You can read, but not save yet.</span><button type="button">Try again</button>';
+}
+let reconnecting=false;
+async function reconnect(asked=false){
+ if(!session||demo||reconnecting||busy)return;
+ reconnecting=true;const b=$('#net button');if(b){b.disabled=true;b.textContent='Trying…';}
+ try{if(session.expires_at<Date.now()/1000+45)await refresh();await loadData();showNet();
+  if(!['entry','inspform'].includes(page))render(); // never redraw a form that is being filled in
+  if(asked)tell('Back online. Your records are up to date.');}
+ catch(err){if(!session){login(err.message);return;}showNet();if(asked)tell('Still no connection.');}
+ finally{reconnecting=false;const again=$('#net button');if(again){again.disabled=false;again.textContent='Try again';}}
 }
 // Text of an unfinished entry is kept on this device until it is saved, discarded or the user signs out.
 const draftPrefix=()=>'dwr.draft.'+(session?.user?.id||'demo')+'.';
@@ -400,7 +438,7 @@ async function inspPrintPicked(){
  const y=$('#print-year').value,name=inspTypes[inspKind].name;await printSheets(list.map(recordSheet),name+' '+($('#print-month').value==='all'?y:list[0].month));
 }
 // The database keeps a job entry for each inspection, so job history is read again after a change.
-async function reloadJobs(){if(demo)return;try{const all=await fetchJobs();logs=all;lastUpdate=new Date();}catch{}}
+async function reloadJobs(){if(demo)return;try{const all=await fetchJobs();logs=all;lastUpdate=new Date();keepCopy();}catch{}}
 async function saveInspection(form){
  if(preparing)throw Error('Photos are still being prepared. Try again in a moment.');
  const kind=inspKind,d=inspCollect(form),key=inspDraftKey(),id=inspId||(form.dataset.id||=uid());
@@ -635,17 +673,30 @@ function guide(){
   row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):'')+'</div></div>');
  $('.guide-index').innerHTML='<strong class="web-only">On this page</strong>'+[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>'<button type="button" data-action="guide-to:'+i+'">'+esc(h.textContent.replace(/^\d+\. /,''))+'</button>').join('');
 }
+// Install: Android and computers give a prompt that a button can open; iPhone only allows it from the Share menu.
+let installPrompt=null;
+const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isApple=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(page==='settings'&&(demo||session)&&!dirty)drawInstall();});
+window.addEventListener('appinstalled',()=>{installPrompt=null;drawInstall();tell('App installed. Open it from your Home Screen.');});
+function installBox(){
+ if(installed())return '';
+ const steps=isApple()?['Open this page in <strong>Safari</strong>.','Tap the <strong>Share</strong> button.','Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.']:['Open the browser menu <strong>⋮</strong>.','Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.'];
+ return '<h2>Install the app</h2><p class="sub">Open it from your Home Screen, full screen and without the browser bar.</p>'+(installPrompt?button('Install app','install','primary','install'):'<ol class="install-steps">'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>');
+}
+function drawInstall(){const box=$('#install');if(box){box.innerHTML=installBox();box.hidden=!box.innerHTML;}}
 function settings(){
  const name=profile.full_name||session?.user?.email||'Demo user',pick='<div class="seg theme-pick" role="radiogroup" aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<label class="x"><input type="radio" name="theme" value="'+id+'" data-theme-pick'+(id===theme?' checked':'')+'><span class="swatch '+id+'" aria-hidden="true"></span>'+text+'</label>').join('')+'</div>';
  shell(header('Me','Your name, colour theme and account.')+'<section class="card form-section me"><div class="me-top"><div class="avatar" aria-hidden="true">'+esc(name.charAt(0).toUpperCase())+'</div><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div></div></section>'+
  (canInspect()?'<section class="card form-section slim phone-only"><button type="button" class="mini-item" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button></section>':'')+
  '<section class="card form-section"><h2>Report identity</h2><p class="sub">Printed at the top of your reports.</p><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section>'+
+ '<section class="card form-section" id="install"'+(installed()?' hidden':'')+'>'+installBox()+'</section>'+
  '<section class="card form-section"><div class="form-actions start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted app-version">App version '+esc(version)+'</p>':'')+'</section>'+
- '<section class="card form-section slim theme-row"><h2>Colour theme</h2>'+pick+'</section>');
+ '<section class="card form-section slim theme-row"><h2><span class="web-only">Colour theme</span><span class="phone-only">Theme</span></h2>'+pick+'</section>');
 }
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
  return ['Daily Work Report',f.start===f.end?f.start:f.start+' to '+f.end,project].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-');}
-function offline(message){waitingForSignal=true;app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
+function offline(message){waitingForSignal=true;showNet();app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
 function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class="sub" role="status">Loading your records…</p></main>';}
 function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,guide,settings,inspection,inspform}[page]||dashboard)();}
 let guideFrom='settings'; // where the phone's back arrow on Guide returns to
@@ -669,7 +720,8 @@ window.addEventListener('popstate',e=>{
  resume(e.state);
 });
 window.addEventListener('beforeunload',e=>{if((page==='entry'||page==='inspform')&&dirty)e.preventDefault();});
-window.addEventListener('online',()=>{if(waitingForSignal)start();});
+window.addEventListener('online',()=>{if(waitingForSignal)start();else if(fromCopy)reconnect();else showNet();});
+window.addEventListener('offline',showNet);
 function demoStart(){
  demo=true;lastUpdate=new Date();profile={full_name:'Demo Engineer',company:'Sample Engineering Company',position:'Mechanical Engineer'};
  const day=localDay(),created_at=new Date().toISOString();
@@ -717,7 +769,7 @@ async function saveEntry(form){
 }
 async function removeJob(id){const l=logs.find(x=>x.id===id);if(!l||!confirm('Delete "'+l.title+'"? This cannot be undone.'))return;
  if(!demo)await rest('job_logs','id=eq.'+id,'DELETE');
- logs=logs.filter(x=>x.id!==id);let failed=false;for(const p of l.photo_paths||[]){try{await deletePhoto(p)}catch{failed=true;}}render();tell(failed?'Job deleted; some photo files could not be removed.':'Job entry deleted.');
+ logs=logs.filter(x=>x.id!==id);keepCopy();let failed=false;for(const p of l.photo_paths||[]){try{await deletePhoto(p)}catch{failed=true;}}render();tell(failed?'Job deleted; some photo files could not be removed.':'Job entry deleted.');
 }
 async function printReport(){
  if(!filtered(reportFilters).length){tell('There are no records to print for this period.');return;}
@@ -761,6 +813,7 @@ app.addEventListener('click',async e=>{
  if(action==='report'){const [start,end]=reportPresets[arg]();reportFilters={...reportFilters,start,end};go('report');return;}
  if(action==='zoom'){zoomPhoto(target.closest('figure'));return;}
  if(action==='zoom-photo'){zoomPhoto(target.closest('.photo'));return;}
+ if(action==='install'){const p=installPrompt;if(!p)return;installPrompt=null;await p.prompt();await p.userChoice.catch(()=>{});drawInstall();return;}
  if(action==='print'){await printReport();return;}
  if(action==='logout'){if(!mayLeaveForGood())return;dropAllDrafts();dirty=false;clearPending();if(!demo&&session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}clearSession();demo=false;logs=[];inspections=[];inspAllowed=false;inspForms={};inspId=null;inspKind=null;clearInspPhotos();profile={};editing=null;continuing=null;removedPhotos.clear();historyFilters=noFilters();reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};page='dashboard';window.history.replaceState(pageState(),'');render();return;}
  }catch(err){if(!demo&&!session)login(err.message);else tell(err.message||'Something went wrong.');}finally{busy=false;}
@@ -803,8 +856,10 @@ async function offerUpdate(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')offerUpdate();});
 async function start(){
  waitingForSignal=false;loading();
- try{if(session.expires_at<Date.now()/1000+45)await refresh();await loadData();resume();}
- catch(err){if(session)offline(err.message);else login(err.message);}
+ // Weak signal: after 6 seconds show the offline copy, and swap in the new records when they arrive.
+ const slow=setTimeout(()=>{if(session&&useCopy())resume();},6000);
+ try{if(session.expires_at<Date.now()/1000+45)await refresh();await loadData();clearTimeout(slow);if($('.status-page'))resume();else if(!['entry','inspform'].includes(page))render();}
+ catch(err){clearTimeout(slow);if(!session)login(err.message);else if(fromCopy)showNet();else if(err instanceof ConnectionError&&useCopy())resume();else offline(err.message);}
 }
 async function init(){
  if(await updateOnOpen())return;
