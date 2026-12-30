@@ -53,7 +53,7 @@ let theme=themes[document.documentElement.dataset.theme]?document.documentElemen
 function setTheme(name){
  theme=themes[name]?name:'blue';document.documentElement.dataset.theme=theme;try{localStorage.setItem('dwr.theme',theme)}catch{}
  const meta=$('meta[name=theme-color]');if(meta)meta.content=themes[theme][1];
- for(const el of document.querySelectorAll('[data-theme-pick]')){el.checked=el.value===theme;}
+ for(const el of document.querySelectorAll('[data-theme-pick]')){el.value=theme;}
 }
 const wide=matchMedia('(min-width:900px)');
 let pageTitle='',lastUpdate=null;
@@ -673,12 +673,13 @@ function guide(){
  $('.guide-index').innerHTML='<strong class="web-only">On this page</strong>'+[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>'<button type="button" data-action="guide-to:'+i+'">'+esc(h.textContent.replace(/^\d+\. /,''))+'</button>').join('');
 }
 function settings(){
- const name=profile.full_name||session?.user?.email||'Demo user',pick='<div class="seg theme-pick" role="radiogroup" aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<label class="x"><input type="radio" name="theme" value="'+id+'" data-theme-pick'+(id===theme?' checked':'')+'><span class="swatch '+id+'" aria-hidden="true"></span>'+text+'</label>').join('')+'</div>';
- shell(header('Me','Your name, colour theme and account.')+'<section class="card form-section me"><div class="me-top"><div class="avatar" aria-hidden="true">'+esc(name.charAt(0).toUpperCase())+'</div><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div></div></section>'+
- (canInspect()?'<section class="card form-section slim phone-only"><button type="button" class="mini-item" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button></section>':'')+
+ const name=profile.full_name||session?.user?.email||'Demo user',pick='<select id="theme-pick" data-theme-pick aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<option value="'+id+'"'+(id===theme?' selected':'')+'>'+text+'</option>').join('')+'</select>';
+ shell(header('Me','Your name, colour theme and account.')+
+ '<section class="card form-section slim theme-row"><h2>Theme</h2>'+pick+'</section>'+
+ '<section class="card form-section me"><div class="me-top"><div class="avatar" aria-hidden="true">'+esc(name.charAt(0).toUpperCase())+'</div><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div></div></section>'+
  '<section class="card form-section"><h2>Report identity</h2><p class="sub">Printed at the top of your reports.</p><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section>'+
- '<section class="card form-section"><div class="form-actions start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted app-version">App version '+esc(version)+'</p>':'')+'</section>'+
- '<section class="card form-section slim theme-row"><h2><span class="web-only">Colour theme</span><span class="phone-only">Theme</span></h2>'+pick+'</section>');
+ (canInspect()?'<section class="card form-section slim phone-only"><button type="button" class="mini-item" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button></section>':'')+
+ '<section class="card form-section"><div class="form-actions start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted app-version">App version '+esc(version)+'</p>':'')+'</section>');
 }
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
  return ['Daily Work Report',f.start===f.end?f.start:f.start+' to '+f.end,project].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-');}

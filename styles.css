@@ -647,7 +647,13 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 /* Without blur (older phones, or "reduce transparency" switched on) the panels turn nearly solid, so text stays readable. */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root[data-theme=glass]{--card:rgba(255,255,255,.88)}@media screen{[data-theme=glass] :is(.top,.sidebar){background:#1C2A3E}[data-theme=glass] .mobile-nav{background:#F4F7F9}}}
 @media (prefers-reduced-transparency:reduce){:root[data-theme=glass]{--card:#F4F7F9;--soft:#E4EAEF;--soft2:#EDF1F4}[data-theme=glass] :is(.top,.sidebar){background:#1C2A3E}[data-theme=glass] .mobile-nav{background:#F4F7F9}}
-@media screen and (max-width:899px){.theme-row .theme-pick{flex:none}.theme-row .theme-pick label{padding:0 8px;gap:5px}}
-@media screen and (max-width:385px){.theme-row .swatch{display:none}.theme-row .theme-pick label{padding:0 11px}}
 @media screen{[data-theme=glass] :is(.seg label.x:has(input:checked),.presets [aria-pressed=true]){background:rgba(15,101,93,.18)}}
 @media screen and (max-width:899px){[data-theme=glass] .rep-panel .presets [aria-pressed=true]{background:none}}
+/* Theme: a dropdown at the top of Me. */
+.theme-row select{width:170px;height:var(--h);padding:0 34px 0 12px;border:1px solid var(--box);border-radius:8px;background-color:var(--card);color:var(--ink)}
+@media screen and (max-width:899px){.theme-row select{height:38px;font-size:16px}.theme-row h2{font-size:14px}}
+@media screen{[data-theme=glass] .theme-row select{background-color:rgba(255,255,255,.72)}}
+.theme-row select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(-45deg,transparent 50%,var(--muted) 50%);background-size:6px 6px;background-position:right 16px center,right 11px center;background-repeat:no-repeat}
+@media screen{.card .form-actions.start{margin-top:0;padding-top:0}}
+@media screen and (min-width:900px){.card.theme-row{max-width:760px}}
+@media screen and (max-width:899px){.card.form-section.slim.theme-row{padding-top:9px;padding-bottom:9px}}
