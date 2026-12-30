@@ -48,7 +48,7 @@ let inspections=[],inspForms={},inspId=null,inspKind=null,inspPhotos=[],inspGone
 let historyView='list',calMonth=localDay().slice(0,7),calDay=localDay(),newDate=null;
 try{if(localStorage.getItem('dwr.view')==='calendar')historyView='calendar';}catch{}
 // Colour theme: kept on this device. index.html sets it before the first paint.
-const themes={blue:['Blue','#0D2545'],day:['Day','#40152A'],night:['Night','#2A313B'],glass:['Glass','#1C2A3E']};
+const themes={blue:['Blue','#0D2545'],day:['Day','#40152A'],night:['Night','#2A313B'],glass:['Glass','#1B2C50']};
 let theme=themes[document.documentElement.dataset.theme]?document.documentElement.dataset.theme:'blue';
 function setTheme(name){
  theme=themes[name]?name:'blue';document.documentElement.dataset.theme=theme;try{localStorage.setItem('dwr.theme',theme)}catch{}
