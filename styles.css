@@ -594,7 +594,6 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen and (max-width:899px){#net{left:8px;right:8px;width:auto;max-width:none;transform:none;bottom:calc(64px + var(--safe-bottom));justify-content:space-between;font-size:12px}.no-net .main,.no-net .shell.bound .main{padding-bottom:calc(134px + var(--safe-bottom))}.no-net #toast,.no-net .shell.bound #toast{bottom:calc(132px + var(--safe-bottom))}}
 @media print{#net{display:none!important}}
 .brand img{border-radius:22%}
-#install[hidden]{display:none}#install .sub{margin-bottom:12px}.install-steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:var(--normal);line-height:1.45}
 
 /* ---- Glass: frosted panels over soft colours taken from the app icon. Screen only; prints stay white. ---- */
 @media screen{

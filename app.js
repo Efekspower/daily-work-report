@@ -11,7 +11,6 @@ function acceptableKey(value){
 const configured=base.startsWith('https://')&&acceptableKey(key);
 const app=$('#app'), toast=$('#toast');
 const icons={
- install:'<path d="M12 3v11m-4-4 4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
  back:'<path d="M19 12H5m6-6-6 6 6 6"/>',
  inspect:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8.5 9.5 1.5 1.5 3-3M8 16h8"/>',
  dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -673,24 +672,11 @@ function guide(){
   row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):'')+'</div></div>');
  $('.guide-index').innerHTML='<strong class="web-only">On this page</strong>'+[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>'<button type="button" data-action="guide-to:'+i+'">'+esc(h.textContent.replace(/^\d+\. /,''))+'</button>').join('');
 }
-// Install: Android and computers give a prompt that a button can open; iPhone only allows it from the Share menu.
-let installPrompt=null;
-const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-const isApple=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(page==='settings'&&(demo||session)&&!dirty)drawInstall();});
-window.addEventListener('appinstalled',()=>{installPrompt=null;drawInstall();tell('App installed. Open it from your Home Screen.');});
-function installBox(){
- if(installed())return '';
- const steps=isApple()?['Open this page in <strong>Safari</strong>.','Tap the <strong>Share</strong> button.','Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.']:['Open the browser menu <strong>⋮</strong>.','Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.'];
- return '<h2>Install the app</h2><p class="sub">Open it from your Home Screen, full screen and without the browser bar.</p>'+(installPrompt?button('Install app','install','primary','install'):'<ol class="install-steps">'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>');
-}
-function drawInstall(){const box=$('#install');if(box){box.innerHTML=installBox();box.hidden=!box.innerHTML;}}
 function settings(){
  const name=profile.full_name||session?.user?.email||'Demo user',pick='<div class="seg theme-pick" role="radiogroup" aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<label class="x"><input type="radio" name="theme" value="'+id+'" data-theme-pick'+(id===theme?' checked':'')+'><span class="swatch '+id+'" aria-hidden="true"></span>'+text+'</label>').join('')+'</div>';
  shell(header('Me','Your name, colour theme and account.')+'<section class="card form-section me"><div class="me-top"><div class="avatar" aria-hidden="true">'+esc(name.charAt(0).toUpperCase())+'</div><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div></div></section>'+
  (canInspect()?'<section class="card form-section slim phone-only"><button type="button" class="mini-item" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button></section>':'')+
  '<section class="card form-section"><h2>Report identity</h2><p class="sub">Printed at the top of your reports.</p><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section>'+
- '<section class="card form-section" id="install"'+(installed()?' hidden':'')+'>'+installBox()+'</section>'+
  '<section class="card form-section"><div class="form-actions start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted app-version">App version '+esc(version)+'</p>':'')+'</section>'+
  '<section class="card form-section slim theme-row"><h2><span class="web-only">Colour theme</span><span class="phone-only">Theme</span></h2>'+pick+'</section>');
 }
@@ -813,7 +799,6 @@ app.addEventListener('click',async e=>{
  if(action==='report'){const [start,end]=reportPresets[arg]();reportFilters={...reportFilters,start,end};go('report');return;}
  if(action==='zoom'){zoomPhoto(target.closest('figure'));return;}
  if(action==='zoom-photo'){zoomPhoto(target.closest('.photo'));return;}
- if(action==='install'){const p=installPrompt;if(!p)return;installPrompt=null;await p.prompt();await p.userChoice.catch(()=>{});drawInstall();return;}
  if(action==='print'){await printReport();return;}
  if(action==='logout'){if(!mayLeaveForGood())return;dropAllDrafts();dirty=false;clearPending();if(!demo&&session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}clearSession();demo=false;logs=[];inspections=[];inspAllowed=false;inspForms={};inspId=null;inspKind=null;clearInspPhotos();profile={};editing=null;continuing=null;removedPhotos.clear();historyFilters=noFilters();reportFilters={start:localDay(),end:localDay(),project:'',includePhotos:true};page='dashboard';window.history.replaceState(pageState(),'');render();return;}
  }catch(err){if(!demo&&!session)login(err.message);else tell(err.message||'Something went wrong.');}finally{busy=false;}
