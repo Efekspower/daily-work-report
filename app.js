@@ -23,6 +23,8 @@ const icons={
  print:'<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 15h12v7H6z"/>',
  logout:'<path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m5-4 5-5-5-5m-8 5h13"/>',
  camera:'<path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="4"/>',
+ identity:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="2"/><path d="M5.5 16c.4-1.8 1.5-2.5 3-2.5s2.6.7 3 2.5M14.5 10H18M14.5 14H18"/>',
+ theme:'<path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-1.9 0-1.2-.9-1.5-.9-2.6 0-.9.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4c0-4.5-4-8-9-8z"/><path d="M7.5 12h.01M9.5 7.8h.01M14.5 7.8h.01" stroke-width="2.6"/>',
  guide:'<path d="M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14"/>',
  arrow:'<path d="m10 6 6 6-6 6"/>',
  search:'<circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/>',
@@ -174,14 +176,14 @@ const menuNow=id=>page===id||page==='entry'&&id==='history'||page==='inspform'&&
 // The phone has room for five; Guide moves to the Me page when Inspection is shown.
 function nav(mobile=false){
  const items=navItems.filter(([id])=>id==='inspection'?canInspect():!(mobile&&id==='guide'&&canInspect()));
- return '<nav class="'+(mobile?'mobile-nav':'nav')+'" aria-label="'+(mobile?'Mobile navigation':'Main navigation')+'">'+items.map(([id,text])=>{const on=menuNow(id)||mobile&&id==='settings'&&page==='guide'&&canInspect();return '<button type="button" class="'+(on?'active':'')+'"'+(on?' aria-current="page"':'')+' data-action="go:'+id+'">'+ic(id)+'<span>'+esc(text)+'</span></button>';}).join('')+'</nav>';
+ return '<nav class="'+(mobile?'mobile-nav':'nav')+'" aria-label="'+(mobile?'Mobile navigation':'Main navigation')+'">'+items.map(([id,text])=>{const on=menuNow(id)||mobile&&id==='settings'&&page==='guide'&&canInspect()||id==='settings'&&page==='identity';return '<button type="button" class="'+(on?'active':'')+'"'+(on?' aria-current="page"':'')+' data-action="go:'+id+'">'+ic(id)+'<span>'+esc(text)+'</span></button>';}).join('')+'</nav>';
 }
 // A page that is in the menu does not repeat its name; the heading stays for screen readers.
 const inMenu=()=>page!=='entry'&&page!=='inspform'&&!(page==='inspection'&&inspKind);
 function header(title,sub,action=''){pageTitle=title;return '<header class="pagehead'+(inMenu()?' plain':'')+(action?'':' bare')+'"><div><h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p></div>'+action+'</header>'}
 function topbar(bar){
  const searches=inMenu()&&['dashboard','history'].includes(page),listed=page==='history';
- const back=bar?.back||(page==='entry'?'go:history':page==='inspection'&&inspKind?'go:inspection':page==='guide'&&canInspect()?'go:'+guideFrom:'');
+ const back=bar?.back||(page==='entry'?'go:history':page==='inspection'&&inspKind?'go:inspection':page==='guide'&&canInspect()?'go:'+guideFrom:page==='identity'?'go:settings':'');
  const box='<input type="search" name="q" '+(listed?'form="history-filter" value="'+esc(historyFilters.q)+'"':'')+' placeholder="Search job ID, title, findings…" aria-label="Search jobs" enterkeyhint="search">';
  return '<header class="appbar'+(page==='settings'?' no-title':'')+'">'+dayBlock()+(searches?'':(back?'<button type="button" class="back" data-action="'+back+'" aria-label="Back">'+ic('back')+'</button>':'')+'<strong class="bar-title">'+esc(bar?.title||pageTitle)+'</strong>')+
  (listed?'<div class="search" role="search">'+ic('search')+box+'</div>':searches?'<form class="search phone-only" id="bar-search" role="search">'+ic('search')+box+'</form>':'')+(bar?.extra||'')+'</header>';
@@ -676,24 +678,25 @@ let profileEdit=false; // Me: saved details are shown as text until Edit profile
 const profileFields=[['Full name','full_name',120],['Company','company',160],['Position','position',120]];
 function profileCard(){
  const open=profileEdit||!profile.full_name;
- return '<section class="card form-section"><h2>Report identity</h2><p class="sub">Printed at the top of your reports.</p>'+(open?
+ return '<section class="card form-section identity"><h2 class="web-only">Report identity</h2><p class="sub">Printed at the top of your reports.</p>'+(open?
  '<form id="profile-form"><div class="form-grid">'+profileFields.map(([label,name,max])=>field(label,name,profile[name],'text','maxlength="'+max+'"')).join('')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button>'+(profileEdit&&profile.full_name?button('Cancel','cancel-me'):'')+'</div></form>':
  '<dl class="me-list">'+profileFields.map(([label,name])=>'<div><dt>'+label+'</dt><dd>'+esc(profile[name]||'—')+'</dd></div>').join('')+'</dl><div class="form-actions start">'+button('Edit profile','edit-me','secondary','edit')+'</div>')+'</section>';
 }
+// Its own page, opened from Me. The phone has the back arrow in the header; the computer has this button.
+function identity(){shell(header('Report identity','Printed at the top of your reports.')+'<div class="web-only back-row">'+button('Back to Me','go:settings','secondary','back')+'</div>'+profileCard());}
 function settings(){
  const name=profile.full_name||session?.user?.email||'Demo user',pick='<select id="theme-pick" data-theme-pick aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<option value="'+id+'"'+(id===theme?' selected':'')+'>'+text+'</option>').join('')+'</select>';
  shell(header('Me','Your name, colour theme and account.')+
- '<section class="card form-section slim theme-row"><h2>Theme</h2>'+pick+'</section>'+
  '<section class="card form-section me"><div class="me-top"><button type="button" class="avatar avatar-edit" data-action="edit-me" aria-label="Edit your name, company and position" title="Edit your details">'+esc(name.charAt(0).toUpperCase())+'<span class="badge">'+ic('edit')+'</span></button><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div><span class="me-dot" aria-hidden="true"></span></div></section>'+
- profileCard()+
- (canInspect()?'<section class="card form-section slim phone-only"><button type="button" class="mini-item" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button></section>':'')+
+ '<section class="card form-section me-menu"><button type="button" class="mini-item" data-action="go:identity"><span class="me-link">'+ic('identity')+'<strong>Report identity</strong></span>'+ic('arrow')+'</button><div class="mini-item theme-row"><span class="me-link">'+ic('theme')+'<strong>Theme</strong></span>'+pick+'</div>'+
+ (canInspect()?'<button type="button" class="mini-item phone-only" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button>':'')+'</section>'+
  '<section class="card form-section"><div class="form-actions start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted app-version">App version '+esc(version)+'</p>':'')+'</section>');
 }
 function reportName(){const f=reportFilters,names=[...new Set(filtered(f).map(l=>l.project))],project=f.project||(names.length===1?names[0]:'');
  return ['Daily Work Report',f.start===f.end?f.start:f.start+' to '+f.end,project].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-');}
 function offline(message){waitingForSignal=true;showNet();app.innerHTML='<main class="status-page">'+brand()+'<h1>No connection</h1><p class="sub">'+esc(message)+' You are still signed in.</p>'+button('Retry','retry','primary')+'</main>';}
 function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class="sub" role="status">Loading your records…</p></main>';}
-function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,guide,settings,inspection,inspform}[page]||dashboard)();}
+function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,guide,settings,identity,inspection,inspform}[page]||dashboard)();}
 let guideFrom='settings'; // where the phone's back arrow on Guide returns to
 const pageState=()=>({insp:page==='inspform'?inspId||'new':null,kind:page.startsWith('insp')?inspKind:null,page,edit:page==='entry'?editing?.id||null:null,cont:page==='entry'&&!editing?continuing?.id||null:null,date:page==='entry'?newDate:null});
 function go(p,replace=false){app.dataset.view='';if(p==='guide'&&page!=='guide')guideFrom=page==='dashboard'?'dashboard':'settings';const same=p===page&&(window.history.state?.kind||null)===(p.startsWith('insp')?inspKind:null);page=p;dirty=profileEdit=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
@@ -701,7 +704,7 @@ const mayLeaveForGood=()=>!hasDrafts()||confirm('Sign out? Your unfinished draft
 const mayLeave=()=>page==='inspform'?!dirty||confirm('Leave this inspection? Your changes are kept as a draft on this device, but new photos are not.'):page!=='entry'||!dirty||confirm('Leave this entry? Your text is kept as a draft, but photo changes are not.');
 // Restore the page held in browser history (Back button, reload, or signing in again).
 function resume(state=window.history.state){
- removedPhotos.clear();editing=null;continuing=null;newDate=state?.date||null;let next=['dashboard','history','entry','report','guide','settings','inspection','inspform'].includes(state?.page)?state.page:'dashboard';
+ removedPhotos.clear();editing=null;continuing=null;newDate=state?.date||null;let next=['dashboard','history','entry','report','guide','settings','identity','inspection','inspform'].includes(state?.page)?state.page:'dashboard';
  inspId=null;inspKind=inspTypes[state?.kind]?state.kind:null;if(next.startsWith('insp')&&!canInspect())next='dashboard';
  if(next==='inspform'){inspId=state.insp&&state.insp!=='new'?state.insp:null;if(inspId&&!inspections.find(x=>x.id===inspId)){inspId=null;next='inspection';}else if(!inspId&&!inspKind)inspKind='warehouse';}
  if(next==='entry'&&state.edit){editing=logs.find(l=>l.id===state.edit)||null;if(!editing)next='history';}
@@ -781,7 +784,7 @@ app.addEventListener('click',async e=>{
   if(arg==='history'&&(page!=='entry'||target.closest('.mobile-nav,.sidebar'))){historyFilters=noFilters();try{historyView=localStorage.getItem('dwr.view')==='calendar'?'calendar':'list';}catch{}}
   go(arg);}return;}
  if(action==='cancel-me'){profileEdit=dirty=false;render();$('.main [data-action=edit-me].btn')?.focus({preventScroll:true});return;}
- if(action==='edit-me'){if(!$('#profile-form')){profileEdit=true;render();}const el=$('#profile-form [name=full_name]');el.focus({preventScroll:true});el.closest('.card').scrollIntoView({block:'nearest'});return;}
+ if(action==='edit-me'){if(page!=='identity')go('identity');if(!$('#profile-form')){profileEdit=true;render();}const el=$('#profile-form [name=full_name]');el.focus({preventScroll:true});el.closest('.card').scrollIntoView({block:'nearest'});return;}
  if(action==='guide-to'){document.querySelectorAll('.guide-body>.guide')[+arg]?.scrollIntoView({block:'start'});return;}
  if(action==='insp-kind'){if(mayLeave()){inspKind=arg;inspId=null;go('inspection');}return;}
  if(action==='retry'){await start();return;}

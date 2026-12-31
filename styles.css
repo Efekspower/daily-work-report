@@ -670,8 +670,8 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen{:root .theme-row select{background-color:var(--field)}}
 .theme-row select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(-45deg,transparent 50%,var(--muted) 50%);background-size:6px 6px;background-position:right 16px center,right 11px center;background-repeat:no-repeat}
 @media screen{.card>.form-actions.start:first-child{margin-top:0;padding-top:0}}
-@media screen and (min-width:900px){.card.theme-row{max-width:760px}}
-@media screen and (max-width:899px){.card.form-section.slim.theme-row{padding-top:9px;padding-bottom:9px}}
+@media screen and (min-width:900px){}
+@media screen and (max-width:899px){}
 /* Job status is told by the word and by filled, ring or pale marks, in the colours of the theme. The report on screen follows too; prints do not change. */
 @media screen{
  :root .report-paper{--deep:var(--pdeep);--tone:var(--ptone);--strong:var(--pdeep);--strong-ink:#fff;--pend-bg:#fff;--ink:var(--pdeep);--muted:color-mix(in srgb,var(--pdeep) 78%,#fff);--line:rgba(var(--ptone),.16);--box:rgba(var(--ptone),.34);--soft:rgba(var(--ptone),.07);--soft2:rgba(var(--ptone),.04);--accent:var(--pdeep);--good:var(--pgood);--good-bg:var(--pgood-bg);--wait:var(--pdeep);--wait-bg:var(--pwait-bg);--bad:var(--pdeep);--danger:var(--pdeep);color:var(--pdeep)}
@@ -714,3 +714,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen and (max-width:899px){.pair{display:flex;flex-direction:column;align-items:stretch;gap:12px}.side{display:contents}:root .pair .card{margin-top:0!important}.pair>.card{order:1}.side>.card{order:2}.side>.card:first-child{order:0}}
 .me-list{margin:0 0 14px;display:grid}.me-list>div{display:grid;gap:2px;padding:10px 0;border-bottom:1px solid var(--line)}.me-list dt{font-size:var(--small);color:var(--muted)}.me-list dd{margin:0;font-weight:700;overflow-wrap:anywhere}
 @media screen and (min-width:900px){.me-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px}.me-list>div{border:0;padding:6px 0}}
+:root .main .card.me-menu{padding-top:4px;padding-bottom:4px}.me-menu .mini-item{min-height:56px;padding:8px 0}.me-menu .mini-item:last-child{border-bottom:0}.back-row{margin-bottom:14px}
+.identity{max-width:760px}
+@media screen and (max-width:899px){.me-menu .mini-item.phone-only{display:flex!important}.identity>.sub{margin-top:0}}
+@media screen and (min-width:900px){.me-menu .theme-row{border-bottom:0}}
