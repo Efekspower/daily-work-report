@@ -704,7 +704,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 .avatar-edit .badge{position:absolute;right:-4px;bottom:-3px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--strong);color:var(--strong-ink);border:2px solid var(--solid)}
 .avatar-edit .badge .nav-icon{width:11px;height:11px;margin:0;color:currentColor}
 @media screen and (max-width:899px){.top .appbar:has(.back) .bar-title{font-size:16px;line-height:22px}} /* inner pages: smaller, so long names fit beside the counter */
-@media screen and (max-width:899px){.top .appbar.no-title{display:none}.top:has(.no-title){box-shadow:none}} /* Me has no title on the phone: it starts with Theme */
+@media screen and (max-width:899px){.top .appbar.no-title{display:none}.top:has(.no-title){box-shadow:none}} /* Account has no title on the phone */
 .me-dot{width:11px;height:11px;border-radius:50%;background:var(--main);margin-left:auto;flex:none}.no-net .me-dot{background:none;border:2px solid var(--muted)} /* full while connected, a ring while there is no internet */
 @media screen and (min-width:900px){.login-box{padding:32px}} /* the sign-in panel has an edge now, so it needs space inside */
 /* Home on web: Quick report, Projects and Inspections in one column beside Recent activities. On the phone Quick report comes first, so it is seen right after sign-in. */

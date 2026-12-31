@@ -32,7 +32,7 @@ const icons={
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', close:'<path d="m6 6 12 12M18 6 6 18"/>'
 };
 const ic=n=>'<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[n]||icons.log)+'</svg>';
-const navItems=[['dashboard','Home'],['history','Job history'],['report','Reports'],['inspection','Inspection'],['guide','Guide'],['settings','Me']];
+const navItems=[['dashboard','Home'],['history','Job history'],['report','Reports'],['inspection','Inspection'],['guide','Guide'],['settings','Account']];
 const statuses=['Pending','In progress','Completed','Blocked'];
 const categories=['Inspection','Maintenance','Project execution','Engineering','Procurement','Inventory','Documentation','Administration','Meeting','HSE','Housekeeping','Other'];
 const formatDate=v=>{if(!v)return '—';const d=new Date(v+'T12:00:00+08:00');return Number.isNaN(d.valueOf())?'—':new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kuala_Lumpur'}).format(d)};
@@ -173,7 +173,7 @@ function login(error=''){
  app.innerHTML='<main class="login-page"><section class="login-aside">'+brand()+'<div><h1>Your work.<br>Your record.</h1><p>Document daily engineering activities, retrieve past work and create professional reports wherever you are.</p></div><div class="login-footer">Private records • Independent workspace</div></section><section class="login-content"><div class="login-box"><div><h1>Sign in</h1><p class="sub">Access your daily work records.</p></div>'+(error?'<div class="error" role="alert">'+esc(error)+'</div>':'')+(!configured?'<div class="notice">Supabase is not configured yet. Set up the new project or try the local sample demo.</div>':'')+'<form id="login-form"><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required></div><div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button class="btn primary" type="submit" '+(!configured?'disabled':'')+'>Sign in</button></form>'+(!configured?button('Try sample demo','demo','secondary'):'')+'<p class="login-footer">Account access is managed in your dedicated Supabase project. No public registration.</p></div></section></main>';
 }
 const menuNow=id=>page===id||page==='entry'&&id==='history'||page==='inspform'&&id==='inspection';
-// The phone has room for five; Guide moves to the Me page when Inspection is shown.
+// The phone has room for five; Guide moves to the Account page when Inspection is shown.
 function nav(mobile=false){
  const items=navItems.filter(([id])=>id==='inspection'?canInspect():!(mobile&&id==='guide'&&canInspect()));
  return '<nav class="'+(mobile?'mobile-nav':'nav')+'" aria-label="'+(mobile?'Mobile navigation':'Main navigation')+'">'+items.map(([id,text])=>{const on=menuNow(id)||mobile&&id==='settings'&&page==='guide'&&canInspect()||id==='settings'&&page==='identity';return '<button type="button" class="'+(on?'active':'')+'"'+(on?' aria-current="page"':'')+' data-action="go:'+id+'">'+ic(id)+'<span>'+esc(text)+'</span></button>';}).join('')+'</nav>';
@@ -608,10 +608,10 @@ function reports(){
 // Chart at the top of the Guide: how the pages feed each other. Accounts without Inspection see the job side only.
 function guideMap(){
  const all=canInspect(),box=(x,y,w,title,sub,cls='')=>'<g class="'+cls+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+(sub?52:36)+'" rx="8"/><text class="mt" x="'+(x+w/2)+'" y="'+(y+(sub?22:23))+'">'+title+'</text>'+(sub?'<text class="ms" x="'+(x+w/2)+'" y="'+(y+39)+'">'+sub+'</text>':'')+'</g>',line=(d,cls='')=>'<path class="ml '+cls+'" d="'+d+'" marker-end="url(#map-arrow)"/>';
- const jobs=box(8,84,152,'New job entry','You type the work','job')+line('M84 136V177')+box(8,184,152,'Job history','List and calendar','job')+line('M43 236V277')+line('M125 236V277')+box(8,284,70,'Home','Totals','out')+box(90,284,70,'Reports','PDF','out')+line('M125 384V343')+box(8,384,152,'Me','Your name on reports');
+ const jobs=box(8,84,152,'New job entry','You type the work','job')+line('M84 136V177')+box(8,184,152,'Job history','List and calendar','job')+line('M43 236V277')+line('M125 236V277')+box(8,284,70,'Home','Totals','out')+box(90,284,70,'Reports','PDF','out')+line('M125 384V343')+box(8,384,152,'Account','Your name on reports');
  const insp=box(200,84,152,'New inspection','3 monthly checklists','insp')+line('M276 136V177')+box(200,184,152,'Past records','One for each month','insp')+line('M276 236V277')+box(200,284,152,'Inspection form','Print and sign','out')+line('M200 210H167','auto');
  const svg='<svg class="map'+(all?'':' half')+'" viewBox="0 0 '+(all?360:168)+' 444" role="img" aria-label="Flow chart. Sign in, then add a job entry'+(all?' or an inspection. A saved inspection also adds a job to Job history':'')+'. Job history feeds Home and Reports."><defs><marker id="map-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="context-stroke" stroke-width="1.4"/></marker></defs>'+box(all?120:24,8,120,'Sign in','')+(all?line('M180 44V62H84V77')+line('M180 44V62H276V77'):line('M84 44V77'))+jobs+(all?insp:'')+'</svg>';
- const say=[['Job entry','Every job you add is kept in Job history. Home and Reports are made from it, so you never type the same work twice.'],...(all?[['Inspection','Each saved inspection is kept in Past records, where you print the form for signatures.'],['The link between them','When you save an inspection, the app adds one job to Job history by itself. This is the thick arrow.']]:[]),['Reports','Choose a day, week or month, then print it or save it as a PDF. Your name and company come from the Me page.'],['Phone and computer','Records are stored online under your login, so both show the same after you save.']];
+ const say=[['Job entry','Every job you add is kept in Job history. Home and Reports are made from it, so you never type the same work twice.'],...(all?[['Inspection','Each saved inspection is kept in Past records, where you print the form for signatures.'],['The link between them','When you save an inspection, the app adds one job to Job history by itself. This is the thick arrow.']]:[]),['Reports','Choose a day, week or month, then print it or save it as a PDF. Your name and company come from the Account page.'],['Phone and computer','Records are stored online under your login, so both show the same after you save.']];
  return '<section class="card guide"><h2>How everything connects</h2><div class="map-wrap">'+svg+'<dl class="map-notes">'+say.map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+'</dl></div></section>';
 }
 // Guide for the Inspection tab, shown only to accounts that have the tab.
@@ -674,7 +674,7 @@ function guide(){
   row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):'')+'</div></div>');
  $('.guide-index').innerHTML='<strong class="web-only">On this page</strong>'+[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>'<button type="button" data-action="guide-to:'+i+'">'+esc(h.textContent.replace(/^\d+\. /,''))+'</button>').join('');
 }
-let profileEdit=false; // Me: saved details are shown as text until Edit profile is pressed
+let profileEdit=false; // Account: saved details are shown as text until Edit profile is pressed
 const profileFields=[['Full name','full_name',120],['Company','company',160],['Position','position',120]];
 function profileCard(){
  const open=profileEdit||!profile.full_name;
@@ -682,11 +682,11 @@ function profileCard(){
  '<form id="profile-form"><div class="form-grid">'+profileFields.map(([label,name,max])=>field(label,name,profile[name],'text','maxlength="'+max+'"')).join('')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button>'+(profileEdit&&profile.full_name?button('Cancel','cancel-me'):'')+'</div></form>':
  '<dl class="me-list">'+profileFields.map(([label,name])=>'<div><dt>'+label+'</dt><dd>'+esc(profile[name]||'—')+'</dd></div>').join('')+'</dl><div class="form-actions start">'+button('Edit profile','edit-me','secondary','edit')+'</div>')+'</section>';
 }
-// Its own page, opened from Me. The phone has the back arrow in the header; the computer has this button.
-function identity(){shell(header('Report identity','Printed at the top of your reports.')+'<div class="web-only back-row">'+button('Back to Me','go:settings','secondary','back')+'</div>'+profileCard());}
+// Its own page, opened from Account. The phone has the back arrow in the header; the computer has this button.
+function identity(){shell(header('Report identity','Printed at the top of your reports.')+'<div class="web-only back-row">'+button('Back to Account','go:settings','secondary','back')+'</div>'+profileCard());}
 function settings(){
  const name=profile.full_name||session?.user?.email||'Demo user',pick='<select id="theme-pick" data-theme-pick aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<option value="'+id+'"'+(id===theme?' selected':'')+'>'+text+'</option>').join('')+'</select>';
- shell(header('Me','Your name, colour theme and account.')+
+ shell(header('Account','Your name, colour theme and account.')+
  '<section class="card form-section me"><div class="me-top"><button type="button" class="avatar avatar-edit" data-action="edit-me" aria-label="Edit your name, company and position" title="Edit your details">'+esc(name.charAt(0).toUpperCase())+'<span class="badge">'+ic('edit')+'</span></button><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div><span class="me-dot" aria-hidden="true"></span></div></section>'+
  '<section class="card form-section me-menu"><button type="button" class="mini-item" data-action="go:identity"><span class="me-link">'+ic('identity')+'<strong>Report identity</strong></span>'+ic('arrow')+'</button><div class="mini-item theme-row"><span class="me-link">'+ic('theme')+'<strong>Theme</strong></span>'+pick+'</div>'+
  (canInspect()?'<button type="button" class="mini-item phone-only" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button>':'')+'</section>'+
