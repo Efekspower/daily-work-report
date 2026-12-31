@@ -672,12 +672,20 @@ function guide(){
   row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):'')+'</div></div>');
  $('.guide-index').innerHTML='<strong class="web-only">On this page</strong>'+[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>'<button type="button" data-action="guide-to:'+i+'">'+esc(h.textContent.replace(/^\d+\. /,''))+'</button>').join('');
 }
+let profileEdit=false; // Me: saved details are shown as text until Edit profile is pressed
+const profileFields=[['Full name','full_name',120],['Company','company',160],['Position','position',120]];
+function profileCard(){
+ const open=profileEdit||!profile.full_name;
+ return '<section class="card form-section"><h2>Report identity</h2><p class="sub">Printed at the top of your reports.</p>'+(open?
+ '<form id="profile-form"><div class="form-grid">'+profileFields.map(([label,name,max])=>field(label,name,profile[name],'text','maxlength="'+max+'"')).join('')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button>'+(profileEdit&&profile.full_name?button('Cancel','cancel-me'):'')+'</div></form>':
+ '<dl class="me-list">'+profileFields.map(([label,name])=>'<div><dt>'+label+'</dt><dd>'+esc(profile[name]||'—')+'</dd></div>').join('')+'</dl><div class="form-actions start">'+button('Edit profile','edit-me','secondary','edit')+'</div>')+'</section>';
+}
 function settings(){
  const name=profile.full_name||session?.user?.email||'Demo user',pick='<select id="theme-pick" data-theme-pick aria-label="Colour theme">'+Object.entries(themes).map(([id,[text]])=>'<option value="'+id+'"'+(id===theme?' selected':'')+'>'+text+'</option>').join('')+'</select>';
  shell(header('Me','Your name, colour theme and account.')+
  '<section class="card form-section slim theme-row"><h2>Theme</h2>'+pick+'</section>'+
  '<section class="card form-section me"><div class="me-top"><button type="button" class="avatar avatar-edit" data-action="edit-me" aria-label="Edit your name, company and position" title="Edit your details">'+esc(name.charAt(0).toUpperCase())+'<span class="badge">'+ic('edit')+'</span></button><div><h2>'+esc(name)+'</h2><p class="sub">'+esc(profile.position||'Work log')+'</p><p class="sub web-only">'+esc(session?.user?.email||'Local sample demo')+'</p></div><span class="me-dot" aria-hidden="true"></span></div></section>'+
- '<section class="card form-section"><h2>Report identity</h2><p class="sub">Printed at the top of your reports.</p><form id="profile-form"><div class="form-grid">'+field('Full name','full_name',profile.full_name,'text','maxlength="120"')+field('Company','company',profile.company,'text','maxlength="160"')+field('Position','position',profile.position,'text','maxlength="120"')+'</div><div class="form-actions"><button type="submit" class="btn primary">Save profile</button></div></form></section>'+
+ profileCard()+
  (canInspect()?'<section class="card form-section slim phone-only"><button type="button" class="mini-item" data-action="go:guide"><span class="me-link">'+ic('guide')+'<strong>Guide</strong></span>'+ic('arrow')+'</button></section>':'')+
  '<section class="card form-section"><div class="form-actions start">'+button('Sign out','logout','secondary','logout')+'</div>'+(version?'<p class="muted app-version">App version '+esc(version)+'</p>':'')+'</section>');
 }
@@ -688,7 +696,7 @@ function loading(){app.innerHTML='<main class="status-page">'+brand()+'<p class=
 function render(){$('.viewer')?.close();document.title=page==='report'&&(demo||session)?reportName():'Daily Work Report';if(!demo&&!session){login();return}({dashboard,history,entry,report:reports,guide,settings,inspection,inspform}[page]||dashboard)();}
 let guideFrom='settings'; // where the phone's back arrow on Guide returns to
 const pageState=()=>({insp:page==='inspform'?inspId||'new':null,kind:page.startsWith('insp')?inspKind:null,page,edit:page==='entry'?editing?.id||null:null,cont:page==='entry'&&!editing?continuing?.id||null:null,date:page==='entry'?newDate:null});
-function go(p,replace=false){app.dataset.view='';if(p==='guide'&&page!=='guide')guideFrom=page==='dashboard'?'dashboard':'settings';const same=p===page&&(window.history.state?.kind||null)===(p.startsWith('insp')?inspKind:null);page=p;dirty=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
+function go(p,replace=false){app.dataset.view='';if(p==='guide'&&page!=='guide')guideFrom=page==='dashboard'?'dashboard':'settings';const same=p===page&&(window.history.state?.kind||null)===(p.startsWith('insp')?inspKind:null);page=p;dirty=profileEdit=false;window.history[replace||same?'replaceState':'pushState'](pageState(),'');window.scrollTo({top:0,behavior:'instant'});render();}
 const mayLeaveForGood=()=>!hasDrafts()||confirm('Sign out? Your unfinished draft on this device will be deleted.');
 const mayLeave=()=>page==='inspform'?!dirty||confirm('Leave this inspection? Your changes are kept as a draft on this device, but new photos are not.'):page!=='entry'||!dirty||confirm('Leave this entry? Your text is kept as a draft, but photo changes are not.');
 // Restore the page held in browser history (Back button, reload, or signing in again).
@@ -772,7 +780,8 @@ app.addEventListener('click',async e=>{
   // Opening Job history from the menu starts fresh. Cancel or Back from a job entry keeps the search.
   if(arg==='history'&&(page!=='entry'||target.closest('.mobile-nav,.sidebar'))){historyFilters=noFilters();try{historyView=localStorage.getItem('dwr.view')==='calendar'?'calendar':'list';}catch{}}
   go(arg);}return;}
- if(action==='edit-me'){const el=$('#profile-form [name=full_name]');el.focus({preventScroll:true});el.closest('.card').scrollIntoView({block:'nearest'});return;}
+ if(action==='cancel-me'){profileEdit=dirty=false;render();$('.main [data-action=edit-me].btn')?.focus({preventScroll:true});return;}
+ if(action==='edit-me'){if(!$('#profile-form')){profileEdit=true;render();}const el=$('#profile-form [name=full_name]');el.focus({preventScroll:true});el.closest('.card').scrollIntoView({block:'nearest'});return;}
  if(action==='guide-to'){document.querySelectorAll('.guide-body>.guide')[+arg]?.scrollIntoView({block:'start'});return;}
  if(action==='insp-kind'){if(mayLeave()){inspKind=arg;inspId=null;go('inspection');}return;}
  if(action==='retry'){await start();return;}
@@ -822,7 +831,7 @@ app.addEventListener('submit',async e=>{
  if(form.id==='bar-search'){historyFilters={...noFilters(),q:f.q.trim()};historyView='list';go('history');}
  if(form.id==='history-filter'){if(f.start&&f.end&&f.start>f.end)throw Error('Start date must be before end date.');historyFilters={...historyFilters,...f};render();}
  if(form.id==='report-filter'){if(f.start>f.end)throw Error('Start date must be before end date.');reportFilters={...f,includePhotos:f.includePhotos==='on'};render();}
- if(form.id==='profile-form'){const p={...f};if(demo)profile={...profile,...p};else {p.user_id=session.user.id;await rest('profiles','on_conflict=user_id','POST',p,{Prefer:'resolution=merge-duplicates,return=representation'});profile={...profile,...p};}render();tell('Report identity saved.');}
+ if(form.id==='profile-form'){const p={...f};if(demo)profile={...profile,...p};else {p.user_id=session.user.id;await rest('profiles','on_conflict=user_id','POST',p,{Prefer:'resolution=merge-duplicates,return=representation'});profile={...profile,...p};}profileEdit=dirty=false;render();tell('Profile saved.');}
  }catch(err){if(form.id!=='login-form'&&!demo&&!session){dirty=false;login(err.message+(form.id==='entry-form'?' Your text is kept as a draft.':''));}else if(form.id==='login-form'){clearSession();logs=[];profile={};login(err.message);}else if(form.id==='entry-form'||form.id==='insp-form'){const error=$('#form-error');if(error){error.className='error';error.style.marginTop='12px';error.textContent=err.message}}else {tell(err.message||'Something went wrong.');}}finally{setFormBusy(form,false);}
 });
 // index.html names the current version in "app.js?v=…"; this file knows its own from the address it was loaded with.
