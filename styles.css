@@ -707,3 +707,7 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 @media screen and (max-width:899px){.top .appbar.no-title{display:none}.top:has(.no-title){box-shadow:none}} /* Me has no title on the phone: it starts with Theme */
 .me-dot{width:11px;height:11px;border-radius:50%;background:var(--main);margin-left:auto;flex:none}.no-net .me-dot{background:none;border:2px solid var(--muted)} /* full while connected, a ring while there is no internet */
 @media screen and (min-width:900px){.login-box{padding:32px}} /* the sign-in panel has an edge now, so it needs space inside */
+/* Home on web: Quick report, Projects and Inspections in one column beside Recent activities. On the phone they stay in one list, in the same order as before. */
+@media screen and (min-width:900px){.side{display:grid;gap:20px;align-content:start}:root .side>.card{margin-top:0!important}.side .projects{order:1}.side>.card:not(.projects):not(:first-child){order:2}}
+/* Narrow web window: the job list needs the full width, so the side cards go under it. */
+@media screen and (min-width:900px) and (max-width:1199px){.pair{grid-template-columns:minmax(0,1fr);gap:20px}.side{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}}
