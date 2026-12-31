@@ -33,7 +33,7 @@ Set the Site URL in the project's Authentication URL configuration to the exact 
 
 ## Releasing a change
 
-Raise the `?v=` number on all four files in `index.html`. Browsers keep files for 10 minutes; the new number makes every device load the new version. The Me page shows the version in use.
+Raise the `?v=` number on all four files in `index.html`. Browsers keep files for 10 minutes; the new number makes every device load the new version. The Account page shows the version in use.
 
 ## Development
 
