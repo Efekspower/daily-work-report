@@ -718,3 +718,11 @@ button.mini-item{width:100%;border:0;border-bottom:1px solid var(--line);backgro
 .identity{max-width:760px}
 @media screen and (max-width:899px){.me-menu .mini-item.phone-only{display:flex!important}.identity>.sub{margin-top:0}}
 @media screen and (min-width:900px){.me-menu .theme-row{border-bottom:0}}
+/* Guide: the list of topics. On a computer it has no box. */
+@media screen and (max-width:899px){.guide-index .nav-icon{display:none}}
+@media screen and (min-width:900px){
+ :root .guide-page .guide-index{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0;gap:4px;top:0}
+ .guide-index strong{padding:4px 12px 8px}
+ .guide-index button{display:flex;align-items:center;gap:10px;border:0;border-radius:10px;padding:9px 12px}.guide-index .nav-icon{width:18px;height:18px;flex:none;margin:0}
+ .guide-index button:hover{background:var(--soft)}.guide-index button.now{background:var(--good-bg);color:var(--good);font-weight:700}
+}

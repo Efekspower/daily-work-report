@@ -25,6 +25,10 @@ const icons={
  camera:'<path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="4"/>',
  identity:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="2"/><path d="M5.5 16c.4-1.8 1.5-2.5 3-2.5s2.6.7 3 2.5M14.5 10H18M14.5 14H18"/>',
  theme:'<path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-1.9 0-1.2-.9-1.5-.9-2.6 0-.9.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4c0-4.5-4-8-9-8z"/><path d="M7.5 12h.01M9.5 7.8h.01M14.5 7.8h.01" stroke-width="2.6"/>',
+ map:'<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+ check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+ number:'<path d="M9 4 7 20M17 4l-2 16M4 9h16M3.5 15h16"/>',
+ letters:'<path d="m3 18 4.5-12L12 18M4.5 14h6"/><circle cx="17.5" cy="15" r="3"/><path d="M20.5 12v6"/>',
  guide:'<path d="M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14"/>',
  arrow:'<path d="m10 6 6 6-6 6"/>',
  search:'<circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/>',
@@ -670,9 +674,19 @@ function guide(){
   row('See a day','Tap the day. Its jobs appear below the calendar.'),
   row('Add a job','Tap the day, then <strong>New job entry</strong>. The date is filled in.'),
   row('Open a job','Tap its title, or the pencil in the list below.'),
-  row('Arrow on a job','The job went on after that day. Green means it is completed now. Grey means it is not finished yet.'),
+  row('Arrow on a job','The job went on after that day. Blue or green means it is completed now. Grey means it is not finished yet.'),
   row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):'')+'</div></div>');
- $('.guide-index').innerHTML='<strong class="web-only">On this page</strong>'+[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>'<button type="button" data-action="guide-to:'+i+'">'+esc(h.textContent.replace(/^\d+\. /,''))+'</button>').join('');
+ const topicIcons={How:'map',Status:'check',Numbering:'number',Short:'letters',Adding:'calendar',Inspection:'inspection'};
+ $('.guide-index').innerHTML='<strong class="web-only">On this page</strong>'+[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>{const text=h.textContent.replace(/^\d+\. /,'');return '<button type="button" data-action="guide-to:'+i+'">'+ic(topicIcons[text.split(' ')[0]]||'guide')+'<span>'+esc(text)+'</span></button>';}).join('');
+ guideMark(0);guideHold=0;$('.main').addEventListener('scroll',guideSpy,{passive:true});
+}
+// Guide on a computer: the list at the left marks the topic being read. A pressed topic stays marked while the page moves to it.
+let guideHold=0;
+function guideMark(at){if(!wide.matches)return;document.querySelectorAll('.guide-index button').forEach((b,i)=>{b.classList.toggle('now',i===at);i===at?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current');});}
+function guideSpy(){
+ if(page!=='guide'||Date.now()<guideHold)return;
+ const main=$('.main'),line=main.getBoundingClientRect().top+main.clientHeight/4,cards=[...document.querySelectorAll('.guide-body>.guide')];
+ guideMark(main.scrollTop+main.clientHeight>=main.scrollHeight-4?cards.length-1:Math.max(0,cards.findLastIndex(c=>c.getBoundingClientRect().top<=line)));
 }
 let profileEdit=false; // Account: saved details are shown as text until Edit profile is pressed
 const profileFields=[['Full name','full_name',120],['Company','company',160],['Position','position',120]];
@@ -785,7 +799,7 @@ app.addEventListener('click',async e=>{
   go(arg);}return;}
  if(action==='cancel-me'){profileEdit=dirty=false;render();$('.main [data-action=edit-me].btn')?.focus({preventScroll:true});return;}
  if(action==='edit-me'){if(page!=='identity')go('identity');if(!$('#profile-form')){profileEdit=true;render();}const el=$('#profile-form [name=full_name]');el.focus({preventScroll:true});el.closest('.card').scrollIntoView({block:'nearest'});return;}
- if(action==='guide-to'){document.querySelectorAll('.guide-body>.guide')[+arg]?.scrollIntoView({block:'start'});return;}
+ if(action==='guide-to'){guideHold=Date.now()+400;guideMark(+arg);document.querySelectorAll('.guide-body>.guide')[+arg]?.scrollIntoView({block:'start'});return;}
  if(action==='insp-kind'){if(mayLeave()){inspKind=arg;inspId=null;go('inspection');}return;}
  if(action==='retry'){await start();return;}
  if(action==='discard-draft'){if(!confirm('Discard this draft? The text cannot be recovered.'))return;dropDraft(draftId);removedPhotos.clear();if(draftId!==editing?.id)editing=null;render();return;}
