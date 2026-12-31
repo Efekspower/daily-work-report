@@ -677,7 +677,7 @@ function guide(){
   row('Arrow on a job','The job went on after that day. Blue or green means it is completed now. Grey means it is not finished yet.'),
   row('Striped job','The job was on hold that day, so no work was done on it.')])+'</section>'+(canInspect()?inspGuide(row,table):'')+'</div></div>');
  const topicIcons={How:'map',Status:'check',Numbering:'number',Short:'letters',Adding:'calendar',Inspection:'inspection'};
- $('.guide-index').innerHTML='<strong class="web-only">On this page</strong>'+[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>{const text=h.textContent.replace(/^\d+\. /,'');return '<button type="button" data-action="guide-to:'+i+'">'+ic(topicIcons[text.split(' ')[0]]||'guide')+'<span>'+esc(text)+'</span></button>';}).join('');
+ $('.guide-index').innerHTML=[...document.querySelectorAll('.guide-body>.guide>h2')].map((h,i)=>{const text=h.textContent.replace(/^\d+\. /,'');return '<button type="button" data-action="guide-to:'+i+'">'+ic(topicIcons[text.split(' ')[0]]||'guide')+'<span>'+esc(text)+'</span></button>';}).join('');
  guideMark(0);guideHold=0;$('.main').addEventListener('scroll',guideSpy,{passive:true});
 }
 // Guide on a computer: the list at the left marks the topic being read. A pressed topic stays marked while the page moves to it.
